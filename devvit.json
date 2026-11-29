@@ -41,6 +41,14 @@
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
   },
+  "scheduler": {
+  "tasks": {
+    "daily-sky": {
+      "endpoint": "/internal/scheduler/daily-sky",
+      "cron": "0 0 * * *"
+      }
+    }
+  },
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build"

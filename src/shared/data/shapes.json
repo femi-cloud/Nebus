@@ -1,0 +1,1340 @@
+{
+  "version": 1,
+  "coords": "unit square, x right, y down, as seen in the sky",
+  "attribution": "Constellation lines and magnitudes from d3-celestial by Olaf Frohn (BSD-3-Clause)",
+  "shapes": [
+    {
+      "id": "cru",
+      "name": "Southern Cross",
+      "constellation": "Crux",
+      "source": "real",
+      "credit": null,
+      "difficulty": 1,
+      "fact": "The smallest of the 88 constellations, and it appears on several national flags.",
+      "stars": [
+        {
+          "x": 0.1528,
+          "y": 0.4422,
+          "mag": 1.25,
+          "hip": 62434
+        },
+        {
+          "x": 0.8472,
+          "y": 0.2823,
+          "mag": 2.79,
+          "hip": 59747
+        },
+        {
+          "x": 0.5896,
+          "y": 1.0,
+          "mag": 0.77,
+          "hip": 60718
+        },
+        {
+          "x": 0.4995,
+          "y": 0.0,
+          "mag": 1.59,
+          "hip": 61084
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "lyr",
+      "name": "Lyra",
+      "constellation": "Lyra",
+      "source": "real",
+      "credit": null,
+      "difficulty": 1,
+      "fact": "Its brightest star, Vega, was the North Star about 14,000 years ago and will be again.",
+      "stars": [
+        {
+          "x": 0.6031,
+          "y": 0.2912,
+          "mag": 4.34,
+          "hip": 91971
+        },
+        {
+          "x": 0.6113,
+          "y": 0.0,
+          "mag": 4.59,
+          "hip": 91926
+        },
+        {
+          "x": 0.8227,
+          "y": 0.1158,
+          "mag": 0.03,
+          "hip": 91262
+        },
+        {
+          "x": 0.3225,
+          "y": 0.3925,
+          "mag": 4.22,
+          "hip": 92791
+        },
+        {
+          "x": 0.1773,
+          "y": 1.0,
+          "mag": 3.25,
+          "hip": 93194
+        },
+        {
+          "x": 0.4483,
+          "y": 0.9061,
+          "mag": 3.52,
+          "hip": 92420
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "cas",
+      "name": "Cassiopeia",
+      "constellation": "Cassiopeia",
+      "source": "real",
+      "credit": null,
+      "difficulty": 1,
+      "fact": "Its W shape circles the North Star and never sets for most of Europe.",
+      "stars": [
+        {
+          "x": 0.0,
+          "y": 0.1919,
+          "mag": 3.35,
+          "hip": 8886
+        },
+        {
+          "x": 0.2246,
+          "y": 0.5062,
+          "mag": 2.66,
+          "hip": 6686
+        },
+        {
+          "x": 0.5128,
+          "y": 0.4807,
+          "mag": 2.15,
+          "hip": 4427
+        },
+        {
+          "x": 0.695,
+          "y": 0.8081,
+          "mag": 2.24,
+          "hip": 3179
+        },
+        {
+          "x": 1.0,
+          "y": 0.5576,
+          "mag": 2.28,
+          "hip": 746
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "crb",
+      "name": "Northern Crown",
+      "constellation": "Corona Borealis",
+      "source": "real",
+      "credit": null,
+      "difficulty": 2,
+      "fact": "Home of T Coronae Borealis, a star that flares up to naked-eye brightness about every 80 years.",
+      "stars": [
+        {
+          "x": 0.8406,
+          "y": 0.1371,
+          "mag": 4.14,
+          "hip": 76127
+        },
+        {
+          "x": 1.0,
+          "y": 0.4409,
+          "mag": 3.66,
+          "hip": 75695
+        },
+        {
+          "x": 0.8012,
+          "y": 0.773,
+          "mag": 2.22,
+          "hip": 76267
+        },
+        {
+          "x": 0.5556,
+          "y": 0.8327,
+          "mag": 3.81,
+          "hip": 76952
+        },
+        {
+          "x": 0.3455,
+          "y": 0.8629,
+          "mag": 4.59,
+          "hip": 77512
+        },
+        {
+          "x": 0.1031,
+          "y": 0.7476,
+          "mag": 4.14,
+          "hip": 78159
+        },
+        {
+          "x": 0.0,
+          "y": 0.3374,
+          "mag": 4.98,
+          "hip": 78493
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "aql",
+      "name": "Aquila",
+      "constellation": "Aquila",
+      "source": "real",
+      "credit": null,
+      "difficulty": 2,
+      "fact": "Altair, its brightest star, spins so fast that it is flattened at the poles.",
+      "stars": [
+        {
+          "x": 0.4017,
+          "y": 0.1806,
+          "mag": 2.72,
+          "hip": 97278
+        },
+        {
+          "x": 0.3428,
+          "y": 0.2722,
+          "mag": 0.76,
+          "hip": 97649
+        },
+        {
+          "x": 0.2832,
+          "y": 0.4011,
+          "mag": 3.71,
+          "hip": 98036
+        },
+        {
+          "x": 0.0684,
+          "y": 0.7814,
+          "mag": 3.24,
+          "hip": 99473
+        },
+        {
+          "x": 0.3189,
+          "y": 0.6846,
+          "mag": 3.87,
+          "hip": 97804
+        },
+        {
+          "x": 0.6721,
+          "y": 0.5738,
+          "mag": 3.36,
+          "hip": 95501
+        },
+        {
+          "x": 0.9304,
+          "y": 0.0,
+          "mag": 2.99,
+          "hip": 93747
+        },
+        {
+          "x": 0.9316,
+          "y": 1.0,
+          "mag": 3.43,
+          "hip": 93805
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "umi",
+      "name": "Little Dipper",
+      "constellation": "Ursa Minor",
+      "source": "real",
+      "credit": null,
+      "difficulty": 2,
+      "fact": "Polaris, at the tip of its handle, sits less than one degree from the north celestial pole.",
+      "stars": [
+        {
+          "x": 0.4604,
+          "y": 0.6879,
+          "mag": 4.29,
+          "hip": 77055
+        },
+        {
+          "x": 0.3525,
+          "y": 0.789,
+          "mag": 4.95,
+          "hip": 79822
+        },
+        {
+          "x": 0.5595,
+          "y": 1.0,
+          "mag": 3,
+          "hip": 75097
+        },
+        {
+          "x": 0.6534,
+          "y": 0.8579,
+          "mag": 2.07,
+          "hip": 72607
+        },
+        {
+          "x": 0.3466,
+          "y": 0.4496,
+          "mag": 4.21,
+          "hip": 82080
+        },
+        {
+          "x": 0.3742,
+          "y": 0.2028,
+          "mag": 4.35,
+          "hip": 85822
+        },
+        {
+          "x": 0.443,
+          "y": 0.0,
+          "mag": 1.97,
+          "hip": 11767
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "uma",
+      "name": "Big Dipper",
+      "constellation": "Ursa Major",
+      "source": "real",
+      "credit": null,
+      "difficulty": 2,
+      "fact": "Follow the two stars at the end of its bowl to find Polaris.",
+      "stars": [
+        {
+          "x": 0.5943,
+          "y": 0.5072,
+          "mag": 3.32,
+          "hip": 59774
+        },
+        {
+          "x": 0.9261,
+          "y": 0.2602,
+          "mag": 1.81,
+          "hip": 54061
+        },
+        {
+          "x": 1.0,
+          "y": 0.4657,
+          "mag": 2.34,
+          "hip": 53910
+        },
+        {
+          "x": 0.7259,
+          "y": 0.6316,
+          "mag": 2.41,
+          "hip": 58001
+        },
+        {
+          "x": 0.3804,
+          "y": 0.5415,
+          "mag": 1.76,
+          "hip": 62956
+        },
+        {
+          "x": 0.2049,
+          "y": 0.555,
+          "mag": 2.23,
+          "hip": 65378
+        },
+        {
+          "x": 0.0,
+          "y": 0.7398,
+          "mag": 1.85,
+          "hip": 67301
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "cyg",
+      "name": "Cygnus",
+      "constellation": "Cygnus",
+      "source": "real",
+      "credit": null,
+      "difficulty": 3,
+      "fact": "Deneb, the swan's tail, is one of the most luminous stars visible to the naked eye.",
+      "stars": [
+        {
+          "x": 0.0627,
+          "y": 0.8849,
+          "mag": 3.21,
+          "hip": 104732
+        },
+        {
+          "x": 0.3076,
+          "y": 0.7641,
+          "mag": 2.48,
+          "hip": 102488
+        },
+        {
+          "x": 0.5085,
+          "y": 0.5349,
+          "mag": 2.23,
+          "hip": 100453
+        },
+        {
+          "x": 0.7668,
+          "y": 0.3442,
+          "mag": 2.86,
+          "hip": 97165
+        },
+        {
+          "x": 0.8411,
+          "y": 0.0774,
+          "mag": 3.76,
+          "hip": 95853
+        },
+        {
+          "x": 0.9078,
+          "y": 0.0,
+          "mag": 3.8,
+          "hip": 94779
+        },
+        {
+          "x": 0.386,
+          "y": 0.3339,
+          "mag": 1.25,
+          "hip": 102098
+        },
+        {
+          "x": 0.7045,
+          "y": 0.7328,
+          "mag": 3.89,
+          "hip": 98110
+        },
+        {
+          "x": 0.9373,
+          "y": 1.0,
+          "mag": 3.05,
+          "hip": 95947
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          7,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "leo",
+      "name": "Leo",
+      "constellation": "Leo",
+      "source": "real",
+      "credit": null,
+      "difficulty": 3,
+      "fact": "The Leonid meteor shower seems to come from Leo every November.",
+      "stars": [
+        {
+          "x": 0.8385,
+          "y": 0.7395,
+          "mag": 1.36,
+          "hip": 49669
+        },
+        {
+          "x": 0.8412,
+          "y": 0.5775,
+          "mag": 3.48,
+          "hip": 49583
+        },
+        {
+          "x": 0.7379,
+          "y": 0.4773,
+          "mag": 2.01,
+          "hip": 50583
+        },
+        {
+          "x": 0.3125,
+          "y": 0.445,
+          "mag": 2.56,
+          "hip": 54872
+        },
+        {
+          "x": 0.0,
+          "y": 0.6267,
+          "mag": 2.14,
+          "hip": 57632
+        },
+        {
+          "x": 0.3009,
+          "y": 0.617,
+          "mag": 3.33,
+          "hip": 54879
+        },
+        {
+          "x": 0.7609,
+          "y": 0.3573,
+          "mag": 3.43,
+          "hip": 50335
+        },
+        {
+          "x": 0.9413,
+          "y": 0.2605,
+          "mag": 3.88,
+          "hip": 48455
+        },
+        {
+          "x": 1.0,
+          "y": 0.3322,
+          "mag": 2.97,
+          "hip": 47908
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "boo",
+      "name": "Bootes",
+      "constellation": "Bootes",
+      "source": "real",
+      "credit": null,
+      "difficulty": 3,
+      "fact": "Arcturus is the brightest star of the northern celestial hemisphere.",
+      "stars": [
+        {
+          "x": 0.732,
+          "y": 0.8659,
+          "mag": 2.68,
+          "hip": 67927
+        },
+        {
+          "x": 0.6003,
+          "y": 0.8503,
+          "mag": -0.05,
+          "hip": 69673
+        },
+        {
+          "x": 0.5001,
+          "y": 0.5638,
+          "mag": 3.57,
+          "hip": 71053
+        },
+        {
+          "x": 0.498,
+          "y": 0.3628,
+          "mag": 3.04,
+          "hip": 71075
+        },
+        {
+          "x": 0.3524,
+          "y": 0.3038,
+          "mag": 3.49,
+          "hip": 73555
+        },
+        {
+          "x": 0.268,
+          "y": 0.4783,
+          "mag": 3.46,
+          "hip": 74666
+        },
+        {
+          "x": 0.4262,
+          "y": 0.6466,
+          "mag": 2.35,
+          "hip": 72105
+        },
+        {
+          "x": 0.4418,
+          "y": 1.0,
+          "mag": 3.78,
+          "hip": 71795
+        },
+        {
+          "x": 0.5682,
+          "y": 0.1576,
+          "mag": 4.18,
+          "hip": 69732
+        },
+        {
+          "x": 0.5253,
+          "y": 0.0,
+          "mag": 4.04,
+          "hip": 70497
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "id": "tau",
+      "name": "Taurus",
+      "constellation": "Taurus",
+      "source": "real",
+      "credit": null,
+      "difficulty": 3,
+      "fact": "The Pleiades and the Hyades, two famous star clusters, both sit in Taurus.",
+      "stars": [
+        {
+          "x": 1.0,
+          "y": 0.8529,
+          "mag": 3.41,
+          "hip": 18724
+        },
+        {
+          "x": 0.7924,
+          "y": 0.7235,
+          "mag": 3.65,
+          "hip": 20205
+        },
+        {
+          "x": 0.7578,
+          "y": 0.6422,
+          "mag": 3.77,
+          "hip": 20455
+        },
+        {
+          "x": 0.6985,
+          "y": 0.5734,
+          "mag": 3.53,
+          "hip": 20889
+        },
+        {
+          "x": 0.6257,
+          "y": 0.6883,
+          "mag": 0.87,
+          "hip": 21421
+        },
+        {
+          "x": 0.1392,
+          "y": 0.1471,
+          "mag": 1.65,
+          "hip": 25428
+        },
+        {
+          "x": 0.0,
+          "y": 0.4647,
+          "mag": 2.97,
+          "hip": 26451
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          4,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "gem",
+      "name": "Gemini",
+      "constellation": "Gemini",
+      "source": "real",
+      "credit": null,
+      "difficulty": 3,
+      "fact": "Castor looks like one star but is a system of six stars.",
+      "stars": [
+        {
+          "x": 1.0,
+          "y": 0.4859,
+          "mag": 3.31,
+          "hip": 29655
+        },
+        {
+          "x": 0.9075,
+          "y": 0.4916,
+          "mag": 2.87,
+          "hip": 30343
+        },
+        {
+          "x": 0.6679,
+          "y": 0.3744,
+          "mag": 3.06,
+          "hip": 32246
+        },
+        {
+          "x": 0.1295,
+          "y": 0.0285,
+          "mag": 1.58,
+          "hip": 36850
+        },
+        {
+          "x": 0.0,
+          "y": 0.2105,
+          "mag": 1.16,
+          "hip": 37826
+        },
+        {
+          "x": 0.2647,
+          "y": 0.5246,
+          "mag": 3.5,
+          "hip": 35550
+        },
+        {
+          "x": 0.4443,
+          "y": 0.5971,
+          "mag": 4.01,
+          "hip": 34088
+        },
+        {
+          "x": 0.7507,
+          "y": 0.797,
+          "mag": 1.93,
+          "hip": 31681
+        },
+        {
+          "x": 0.6655,
+          "y": 0.9715,
+          "mag": 3.35,
+          "hip": 32362
+        },
+        {
+          "x": 0.279,
+          "y": 0.7903,
+          "mag": 3.58,
+          "hip": 35350
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          9
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "ori",
+      "name": "Orion",
+      "constellation": "Orion",
+      "source": "real",
+      "credit": null,
+      "difficulty": 4,
+      "fact": "Betelgeuse, its red shoulder, is a supergiant that will one day explode as a supernova.",
+      "stars": [
+        {
+          "x": 0.7571,
+          "y": 0.9251,
+          "mag": 0.18,
+          "hip": 24436
+        },
+        {
+          "x": 0.6224,
+          "y": 0.1841,
+          "mag": 1.64,
+          "hip": 25336
+        },
+        {
+          "x": 0.5357,
+          "y": 0.5212,
+          "mag": 2.25,
+          "hip": 25930
+        },
+        {
+          "x": 0.4961,
+          "y": 0.0,
+          "mag": 3.39,
+          "hip": 26207
+        },
+        {
+          "x": 0.4826,
+          "y": 0.5668,
+          "mag": 1.69,
+          "hip": 26311
+        },
+        {
+          "x": 0.4252,
+          "y": 0.6042,
+          "mag": 1.74,
+          "hip": 26727
+        },
+        {
+          "x": 0.3366,
+          "y": 1.0,
+          "mag": 2.07,
+          "hip": 27366
+        },
+        {
+          "x": 0.2429,
+          "y": 0.129,
+          "mag": 0.45,
+          "hip": 27989
+        }
+      ],
+      "edges": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "sco",
+      "name": "Scorpius",
+      "constellation": "Scorpius",
+      "source": "real",
+      "credit": null,
+      "difficulty": 4,
+      "fact": "Antares means rival of Mars, after its red color.",
+      "stars": [
+        {
+          "x": 0.9493,
+          "y": 0.2718,
+          "mag": 2.89,
+          "hip": 78265
+        },
+        {
+          "x": 0.9485,
+          "y": 0.1235,
+          "mag": 2.29,
+          "hip": 78401
+        },
+        {
+          "x": 0.9079,
+          "y": 0.0,
+          "mag": 2.56,
+          "hip": 78820
+        },
+        {
+          "x": 0.7401,
+          "y": 0.2377,
+          "mag": 2.9,
+          "hip": 80112
+        },
+        {
+          "x": 0.6622,
+          "y": 0.2704,
+          "mag": 1.06,
+          "hip": 80763
+        },
+        {
+          "x": 0.6014,
+          "y": 0.3433,
+          "mag": 2.82,
+          "hip": 81266
+        },
+        {
+          "x": 0.4768,
+          "y": 0.5952,
+          "mag": 2.29,
+          "hip": 82396
+        },
+        {
+          "x": 0.116,
+          "y": 1.0,
+          "mag": 1.86,
+          "hip": 86228
+        },
+        {
+          "x": 0.0507,
+          "y": 0.8361,
+          "mag": 2.39,
+          "hip": 86670
+        },
+        {
+          "x": 0.1152,
+          "y": 0.7425,
+          "mag": 1.62,
+          "hip": 85927
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "id": "sgr",
+      "name": "Teapot",
+      "constellation": "Sagittarius",
+      "source": "real",
+      "credit": null,
+      "difficulty": 4,
+      "fact": "The center of our galaxy lies just beyond the spout of the Teapot.",
+      "stars": [
+        {
+          "x": 1.0,
+          "y": 0.555,
+          "mag": 2.98,
+          "hip": 88635
+        },
+        {
+          "x": 0.7553,
+          "y": 0.4966,
+          "mag": 2.72,
+          "hip": 89931
+        },
+        {
+          "x": 0.693,
+          "y": 0.8364,
+          "mag": 1.79,
+          "hip": 90185
+        },
+        {
+          "x": 0.6497,
+          "y": 0.1636,
+          "mag": 2.82,
+          "hip": 90496
+        },
+        {
+          "x": 0.3526,
+          "y": 0.2799,
+          "mag": 3.17,
+          "hip": 92041
+        },
+        {
+          "x": 0.1906,
+          "y": 0.2316,
+          "mag": 2.05,
+          "hip": 92855
+        },
+        {
+          "x": 0.0805,
+          "y": 0.5047,
+          "mag": 2.6,
+          "hip": 93506
+        },
+        {
+          "x": 0.0,
+          "y": 0.3431,
+          "mag": 3.32,
+          "hip": 93864
+        }
+      ],
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    }
+  ]
+}
