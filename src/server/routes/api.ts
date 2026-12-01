@@ -1,93 +1,55 @@
 import { Hono } from 'hono';
-import { context, redis, reddit } from '@devvit/web/server';
-import type {
-  DecrementResponse,
-  IncrementResponse,
-  InitResponse,
-} from '../../shared/api';
-
-type ErrorResponse = {
-  status: 'error';
-  message: string;
-};
+import { context, reddit } from '@devvit/web/server';
+import type { ApiError, SkyResponse } from '../../shared/api';
+import type { RunState } from '../../shared/types';
+import { getSkyForPost } from '../core/sky';
 
 export const api = new Hono();
 
-api.get('/init', async (c) => {
+api.get('/sky', async (c) => {
   const { postId } = context;
-
   if (!postId) {
-    console.error('API Init Error: postId not found in devvit context');
-    return c.json<ErrorResponse>(
+    return c.json<ApiError>(
       {
-        status: 'error',
-        message: 'postId is required but missing from context',
+        type: 'error',
+        code: 'NO_SKY',
+        message: 'postId is missing from the Devvit context',
       },
       400
     );
   }
 
   try {
-    const [count, username] = await Promise.all([
-      redis.get('count'),
+    const [record, username] = await Promise.all([
+      getSkyForPost(postId),
       reddit.getCurrentUsername(),
     ]);
+    const loggedIn = Boolean(username);
 
-    return c.json<InitResponse>({
-      type: 'init',
-      postId: postId,
-      count: count ? parseInt(count) : 0,
-      username: username ?? 'anonymous',
+    const run: RunState = {
+      mode: loggedIn ? 'ranked' : 'free',
+      status: 'new',
+      found: [],
+      edgeCount: record.solution.length,
+      misses: 0,
+      hints: [],
+      elapsedMs: null,
+      lastSeq: 0,
+    };
+
+    return c.json<SkyResponse>({
+      type: 'sky',
+      sky: record.sky,
+      run,
+      streak: 0,
+      showTutorial: true,
+      loggedIn,
     });
   } catch (error) {
-    console.error(`API Init Error for post ${postId}:`, error);
-    let errorMessage = 'Unknown error during initialization';
-    if (error instanceof Error) {
-      errorMessage = `Initialization failed: ${error.message}`;
-    }
-    return c.json<ErrorResponse>(
-      { status: 'error', message: errorMessage },
-      400
+    console.error(`GET /api/sky failed for post ${postId}:`, error);
+    return c.json<ApiError>(
+      { type: 'error', code: 'INTERNAL', message: 'Could not load the sky' },
+      500
     );
   }
-});
-
-api.post('/increment', async (c) => {
-  const { postId } = context;
-  if (!postId) {
-    return c.json<ErrorResponse>(
-      {
-        status: 'error',
-        message: 'postId is required',
-      },
-      400
-    );
-  }
-
-  const count = await redis.incrBy('count', 1);
-  return c.json<IncrementResponse>({
-    count,
-    postId,
-    type: 'increment',
-  });
-});
-
-api.post('/decrement', async (c) => {
-  const { postId } = context;
-  if (!postId) {
-    return c.json<ErrorResponse>(
-      {
-        status: 'error',
-        message: 'postId is required',
-      },
-      400
-    );
-  }
-
-  const count = await redis.incrBy('count', -1);
-  return c.json<DecrementResponse>({
-    count,
-    postId,
-    type: 'decrement',
-  });
 });
