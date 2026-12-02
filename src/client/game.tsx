@@ -1,78 +1,181 @@
 import './index.css';
 
-import { StrictMode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { navigateTo } from '@devvit/web/client';
-import { useCounter } from './hooks/useCounter';
+import { showLoginPrompt } from '@devvit/web/client';
+import { ProgressBar } from './components/ProgressBar';
+import { ResultCard } from './components/ResultCard';
+import { SkyCanvas } from './components/SkyCanvas';
+import { TopBar } from './components/TopBar';
+import { useSky, type SkyGame } from './hooks/useSky';
 
-export const App = () => {
-  const { count, username, loading, increment, decrement } = useCounter();
+function login(): void {
+  try {
+    showLoginPrompt();
+  } catch {
+    // Outside Reddit (mock dev): nothing to open.
+  }
+}
+
+function LoadingScreen() {
   return (
-    <div className="flex relative flex-col justify-center items-center min-h-screen gap-4 bg-white dark:bg-gray-900">
-      <img
-        className="object-contain w-1/2 max-w-[250px] mx-auto"
-        src="/snoo.png"
-        alt="Snoo"
-      />
-      <div className="flex flex-col items-center gap-2">
-        <h1 className="text-2xl font-bold text-center text-gray-900 dark:text-gray-100">
-          {username ? `Hey ${username} 👋` : ''}
-        </h1>
-        <p className="text-base text-center text-gray-600 dark:text-gray-300">
-          Edit{' '}
-          <span className="bg-[#e5ebee] dark:bg-gray-700 px-1 py-0.5 rounded">
-            src/client/game.tsx
-          </span>{' '}
-          to get started.
-        </p>
-      </div>
-      <div className="flex items-center justify-center mt-5">
-        <button
-          className="flex items-center justify-center bg-[#d93900] dark:bg-orange-600 text-white w-14 h-14 text-[2.5em] rounded-full cursor-pointer font-mono leading-none transition-colors hover:bg-[#c23300] dark:hover:bg-orange-700"
-          onClick={decrement}
-          disabled={loading}
-        >
-          -
-        </button>
-        <span className="text-[1.8em] font-medium mx-5 min-w-[50px] text-center leading-none text-gray-900 dark:text-white">
-          {loading ? '...' : count}
-        </span>
-        <button
-          className="flex items-center justify-center bg-[#d93900] dark:bg-orange-600 text-white w-14 h-14 text-[2.5em] rounded-full cursor-pointer font-mono leading-none transition-colors hover:bg-[#c23300] dark:hover:bg-orange-700"
-          onClick={increment}
-          disabled={loading}
-        >
-          +
-        </button>
-      </div>
-      <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-3 text-[0.8em] text-gray-600 dark:text-gray-400">
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://developers.reddit.com/docs')}
-        >
-          Docs
-        </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://www.reddit.com/r/Devvit')}
-        >
-          r/Devvit
-        </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://discord.com/invite/R7yu2wh9Qz')}
-        >
-          Discord
-        </button>
-      </footer>
-    </div>
+    <main className="flex h-full flex-col items-center justify-center gap-3 px-6" aria-busy="true">
+      <span className="h-2 w-2 animate-pulse rounded-full bg-starlight" />
+      <p className="label-mono animate-pulse text-xs text-haze">Charting tonight’s sky</p>
+    </main>
   );
-};
+}
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+function ErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <main className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+      <p className="label-mono text-xs text-haze">Clouds tonight</p>
+      <p className="max-w-xs text-sm text-starlight">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="h-11 rounded-button border border-edge bg-night px-5 font-semibold text-starlight hover:border-haze"
+      >
+        Try again
+      </button>
+    </main>
+  );
+}
+
+/** One short line under the sky: connection state, notice, hint, tutorial. */
+function StatusLine({ game }: { game: SkyGame }) {
+  let content: ReactNode = null;
+  const level1 = game.hints.find((h) => h.level === 1);
+  const level2 = game.hints.some((h) => h.level === 2);
+
+  if (game.connection === 'lost') {
+    content = (
+      <>
+        <span>Connection lost.</span>
+        <button
+          type="button"
+          onClick={game.actions.retryConnection}
+          className="ml-2 font-semibold text-starlight underline underline-offset-4"
+        >
+          Retry
+        </button>
+      </>
+    );
+  } else if (game.connection === 'retrying') {
+    content = 'Reconnecting…';
+  } else if (game.notice) {
+    content = game.notice;
+  } else if (game.phase === 'finale') {
+    content = <span className="text-gold">Figure complete</span>;
+  } else if (game.showTutorial) {
+    content = 'Drag to the next star of the figure';
+  } else if (level2) {
+    content = 'Hint: one star of the figure is pulsing';
+  } else if (level1 && level1.level === 1) {
+    content = `Hint: the figure’s center is in the ${level1.quadrant.replace('-', ' ')} quarter`;
+  }
+
+  return (
+    <p className="flex min-h-6 items-center justify-center text-center text-sm text-haze" aria-live="polite">
+      {content}
+    </p>
+  );
+}
+
+function PlayScreen({ game }: { game: SkyGame }) {
+  const sky = game.sky;
+  if (!sky) return null;
+  const playing = game.run?.status === 'playing';
+
+  return (
+    <main className="mx-auto flex h-full w-full max-w-md flex-col gap-3 px-3 pb-4 pt-3">
+      {!game.isToday && (
+        <p className="label-mono rounded-full border border-edge bg-night py-1.5 text-center text-[11px] text-haze">
+          Archive sky · practice only
+        </p>
+      )}
+      {game.isToday && game.mode === 'practice' && (
+        <p className="label-mono text-center text-[11px] text-haze">Practice · not ranked</p>
+      )}
+
+      <TopBar
+        shape={sky.shape}
+        found={game.foundEdges.length}
+        total={game.totalEdges}
+        misses={game.misses}
+        hintsUsed={game.hints.length}
+        hintDisabled={!playing || game.phase !== 'play'}
+        hintLoading={game.busy === 'hint'}
+        onHint={() => void game.actions.requestHint()}
+        startedAt={game.run?.startedAt ?? null}
+        finishedAt={game.run?.finishedAt ?? null}
+        clockOffset={game.clockOffset}
+      />
+
+      <div className="relative min-h-0 flex-1">
+        <SkyCanvas
+          stars={sky.stars}
+          foundEdges={game.foundEdges}
+          pending={game.pending}
+          misses={game.missFlashes}
+          hints={game.hints}
+          finaleAt={game.finaleAt}
+          reducedMotion={game.reducedMotion}
+          interactive={game.phase === 'play'}
+          onTouch={game.actions.touch}
+          onSegment={game.actions.submitSegment}
+        />
+        {!game.user && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+            <button
+              type="button"
+              onClick={login}
+              className="pointer-events-auto h-12 rounded-button bg-gold px-6 font-semibold text-ink"
+            >
+              Log in to play
+            </button>
+          </div>
+        )}
+      </div>
+
+      <StatusLine game={game} />
+      <ProgressBar found={game.foundEdges.length} total={game.totalEdges} />
+    </main>
+  );
+}
+
+function App() {
+  const game = useSky();
+
+  switch (game.phase) {
+    case 'loading':
+      return <LoadingScreen />;
+    case 'error':
+      return <ErrorScreen message={game.error ?? 'Something went wrong.'} onRetry={game.actions.reload} />;
+    case 'result':
+      return game.result && game.sky ? (
+        <ResultCard
+          result={game.result}
+          stars={game.sky.stars}
+          clockOffset={game.clockOffset}
+          busy={game.busy}
+          onShare={() => void game.actions.share()}
+          onJoin={() => void game.actions.join()}
+          onReplay={game.actions.replay}
+        />
+      ) : (
+        <LoadingScreen />
+      );
+    default:
+      return <PlayScreen game={game} />;
+  }
+}
+
+const root = document.getElementById('root');
+if (root) {
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}

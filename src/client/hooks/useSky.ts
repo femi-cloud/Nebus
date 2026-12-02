@@ -1,0 +1,460 @@
+// Game state of the full game view: sky data, run, segment queue with seq + retry,
+// hints, finale and result. Components stay presentational and read from this hook.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { showLoginPrompt, showToast } from '@devvit/web/client';
+import { toEdge, type ResultResponse, type SegmentResponse, type SkyResponse } from '../../shared/api';
+import type { Edge, PlayMode, RunState, StarId } from '../../shared/types';
+import { ApiRequestError, api } from '../lib/api';
+import type { MissFlash, PendingSegment } from '../lib/drawSky';
+import { edgeKey } from '../lib/geometry';
+import { FINALE_STEP_MS, MISS_FADE_MS } from '../lib/theme';
+import { useReducedMotion } from './useNow';
+
+export type Phase = 'loading' | 'error' | 'play' | 'finale' | 'result';
+
+/** ok: all good. retrying: automatic retry in progress. lost: gave up, waiting for the player. */
+export type Connection = 'ok' | 'retrying' | 'lost';
+
+interface QueueItem {
+  key: string;
+  edge: Edge;
+  /** Assigned when first sent, then kept for every retry (server dedupes on seq). */
+  seq: number | null;
+  failed: boolean;
+}
+
+function messageFor(err: unknown): string {
+  if (err instanceof ApiRequestError) {
+    if (err.code === 'NO_SKY_FOR_POST') return 'No sky is linked to this post yet.';
+    if (err.code === 'NETWORK') return 'Can’t reach the sky right now.';
+    return err.message || 'Something went wrong.';
+  }
+  return 'Something went wrong.';
+}
+
+function toast(text: string): void {
+  try {
+    showToast(text);
+  } catch {
+    // Outside Reddit (mock dev), toasts are not available.
+  }
+}
+
+function promptLogin(): void {
+  try {
+    showLoginPrompt();
+  } catch {
+    toast('Log in to play');
+  }
+}
+
+function vibrate(ms: number): void {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    // Haptics are best effort.
+  }
+}
+
+export function useSky() {
+  const reducedMotion = useReducedMotion();
+
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [data, setData] = useState<SkyResponse | null>(null);
+  const [mode, setMode] = useState<PlayMode>('ranked');
+  const [run, setRun] = useState<RunState | null>(null);
+  const [pending, setPending] = useState<PendingSegment[]>([]);
+  const [missFlashes, setMissFlashes] = useState<MissFlash[]>([]);
+  const [result, setResult] = useState<ResultResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [connection, setConnection] = useState<Connection>('ok');
+  const [clockOffset, setClockOffset] = useState(0);
+  const [tutorialDone, setTutorialDone] = useState(false);
+  const [finaleAt, setFinaleAt] = useState<number | null>(null);
+  const [busy, setBusy] = useState<'hint' | 'share' | 'join' | null>(null);
+
+  // Mirrors for async callbacks (never read during render).
+  const dataRef = useRef<SkyResponse | null>(null);
+  const modeRef = useRef<PlayMode>('ranked');
+  const runRef = useRef<RunState | null>(null);
+  const seqRef = useRef(0);
+  const queueRef = useRef<QueueItem[]>([]);
+  const sendingRef = useRef(false);
+  const startRef = useRef<Promise<boolean> | null>(null);
+  const missIdRef = useRef(0);
+  /** Bumped whenever the run is reset, so in-flight responses of an old run are ignored. */
+  const genRef = useRef(0);
+  const reducedRef = useRef(reducedMotion);
+  const noticeTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+  }, [reducedMotion]);
+
+  const flashNotice = useCallback((text: string) => {
+    setNotice(text);
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 3200);
+  }, []);
+
+  const applyRun = useCallback((next: RunState | null) => {
+    const cur = runRef.current;
+    let value = next;
+    // A late response (e.g. a hint answered after a segment) must not roll back found edges.
+    if (next && cur && next.mode === cur.mode && next.lastSeq < cur.lastSeq) {
+      value = next.hints.length > cur.hints.length ? { ...cur, hints: next.hints } : cur;
+    }
+    runRef.current = value;
+    setRun(value);
+  }, []);
+
+  const setPlayMode = useCallback((m: PlayMode) => {
+    modeRef.current = m;
+    setMode(m);
+  }, []);
+
+  const syncPending = useCallback(() => {
+    setPending(
+      queueRef.current.map((q) => ({
+        key: q.key,
+        edge: q.edge,
+        status: q.failed ? 'failed' : 'pending',
+      })),
+    );
+  }, []);
+
+  const clearQueue = useCallback(() => {
+    genRef.current += 1;
+    queueRef.current = [];
+    setPending([]);
+  }, []);
+
+  const openResult = useCallback(async (m: PlayMode) => {
+    try {
+      const res = await api.result(m);
+      setResult(res);
+      setPhase('result');
+    } catch (err) {
+      setError(messageFor(err));
+      setPhase('error');
+    }
+  }, []);
+
+  const applySky = useCallback(
+    async (res: SkyResponse) => {
+      dataRef.current = res;
+      setData(res);
+      setClockOffset(res.serverNow - Date.now());
+      clearQueue();
+      startRef.current = null;
+      setResult(null);
+      setFinaleAt(null);
+      setConnection('ok');
+
+      const m: PlayMode = res.isToday ? 'ranked' : 'practice';
+      setPlayMode(m);
+
+      // Already played today: open straight on the result.
+      if (m === 'ranked' && res.rankedRun?.status === 'won') {
+        applyRun(res.rankedRun);
+        seqRef.current = res.rankedRun.lastSeq;
+        await openResult('ranked');
+        return;
+      }
+
+      const saved = m === 'ranked' ? res.rankedRun : res.practiceRun;
+      const resumable = saved && saved.status === 'playing' ? saved : null;
+      applyRun(resumable);
+      seqRef.current = resumable?.lastSeq ?? 0;
+      setPhase('play');
+    },
+    [applyRun, clearQueue, openResult, setPlayMode],
+  );
+
+  const onLoadError = useCallback((err: unknown) => {
+    setError(messageFor(err));
+    setPhase('error');
+  }, []);
+
+  const load = useCallback(
+    () => api.getSky().then(applySky, onLoadError),
+    [applySky, onLoadError],
+  );
+
+  useEffect(() => {
+    void api.getSky().then(applySky, onLoadError);
+  }, [applySky, onLoadError]);
+
+  const reload = useCallback(() => {
+    setPhase('loading');
+    setError(null);
+    void load();
+  }, [load]);
+
+  /** Reaction to a non-recoverable API error during play. */
+  const handleApiError = useCallback(
+    (err: unknown) => {
+      if (!(err instanceof ApiRequestError)) {
+        flashNotice('Something went wrong.');
+        return;
+      }
+      if (err.retryable) {
+        setConnection('lost');
+        return;
+      }
+      switch (err.code) {
+        case 'NOT_LOGGED_IN':
+          promptLogin();
+          return;
+        case 'ALREADY_PLAYED':
+        case 'NOT_TODAY':
+        case 'RUN_FINISHED':
+        case 'RUN_NOT_STARTED':
+        case 'BAD_SEQ':
+          // Client and server disagree: resync from the server state.
+          void load();
+          return;
+        default:
+          flashNotice(err.message || 'Something went wrong.');
+      }
+    },
+    [flashNotice, load],
+  );
+
+  const ensureStarted = useCallback((): Promise<boolean> => {
+    if (runRef.current?.status === 'playing') return Promise.resolve(true);
+    if (!startRef.current) {
+      startRef.current = api.start(modeRef.current).then(
+        (res) => {
+          setClockOffset(res.serverNow - Date.now());
+          applyRun(res.run);
+          seqRef.current = res.run.lastSeq;
+          return res.run.status === 'playing';
+        },
+        (err: unknown) => {
+          startRef.current = null;
+          handleApiError(err);
+          return false;
+        },
+      );
+    }
+    return startRef.current;
+  }, [applyRun, handleApiError]);
+
+  const finish = useCallback(() => {
+    const edges = runRef.current?.foundEdges.length ?? 0;
+    setFinaleAt(performance.now());
+    setPhase('finale');
+    const wait = reducedRef.current ? 400 : edges * FINALE_STEP_MS + 900;
+    window.setTimeout(() => void openResult(modeRef.current), wait);
+  }, [openResult]);
+
+  const onSegmentResult = useCallback((res: SegmentResponse) => {
+    if (res.result === 'valid') {
+      vibrate(12);
+      setTutorialDone(true);
+    } else if (res.result === 'miss') {
+      const id = ++missIdRef.current;
+      setMissFlashes((list) => [...list, { id, edge: res.edge, at: performance.now() }]);
+      window.setTimeout(
+        () => setMissFlashes((list) => list.filter((m) => m.id !== id)),
+        MISS_FADE_MS + 50,
+      );
+    }
+  }, []);
+
+  /** Sends queued segments one by one, in seq order. */
+  const pump = useCallback(async () => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    try {
+      if (!(await ensureStarted())) {
+        clearQueue();
+        return;
+      }
+      for (;;) {
+        const head = queueRef.current[0];
+        if (!head || head.failed) break;
+        const seq = head.seq ?? seqRef.current + 1;
+        const item: QueueItem = { ...head, seq };
+        queueRef.current = [item, ...queueRef.current.slice(1)];
+        const gen = genRef.current;
+        try {
+          const res = await api.segment(
+            { mode: modeRef.current, seq, a: item.edge[0], b: item.edge[1] },
+            () => setConnection('retrying'),
+          );
+          if (gen !== genRef.current) break; // the run was reset meanwhile
+          setConnection('ok');
+          seqRef.current = Math.max(seqRef.current, seq);
+          queueRef.current = queueRef.current.slice(1);
+          applyRun(res.run);
+          onSegmentResult(res);
+          if (res.run.status === 'won') {
+            clearQueue();
+            finish();
+            break;
+          }
+          syncPending();
+        } catch (err) {
+          if (gen !== genRef.current) break;
+          if (err instanceof ApiRequestError && err.retryable) {
+            // Keep the item (same seq) at the head until the player retries.
+            queueRef.current = [{ ...item, failed: true }, ...queueRef.current.slice(1)];
+            syncPending();
+            setConnection('lost');
+          } else {
+            clearQueue();
+            handleApiError(err);
+          }
+          break;
+        }
+      }
+    } finally {
+      sendingRef.current = false;
+    }
+  }, [applyRun, clearQueue, ensureStarted, finish, handleApiError, onSegmentResult, syncPending]);
+
+  /** First and every touch on the sky. Starts the run (server timer) on the first one. */
+  const touch = useCallback(() => {
+    const d = dataRef.current;
+    if (!d) return;
+    if (!d.user) {
+      promptLogin();
+      return;
+    }
+    void ensureStarted();
+  }, [ensureStarted]);
+
+  const submitSegment = useCallback(
+    (a: StarId, b: StarId) => {
+      if (!dataRef.current?.user) {
+        promptLogin();
+        return;
+      }
+      if (runRef.current?.status === 'won') return;
+      const edge = toEdge(a, b);
+      const key = edgeKey(edge);
+      // Already found: no request, no penalty.
+      if (runRef.current?.foundEdges.some((e) => edgeKey(e) === key)) return;
+      if (queueRef.current.some((q) => q.key === key)) return;
+      queueRef.current = [...queueRef.current, { key, edge, seq: null, failed: false }];
+      syncPending();
+      void pump();
+    },
+    [pump, syncPending],
+  );
+
+  const retryConnection = useCallback(() => {
+    queueRef.current = queueRef.current.map((q) => ({ ...q, failed: false }));
+    setConnection('ok');
+    syncPending();
+    void pump();
+  }, [pump, syncPending]);
+
+  const requestHint = useCallback(async () => {
+    const r = runRef.current;
+    if (!r || r.status !== 'playing' || r.hints.length >= 2) return;
+    setBusy('hint');
+    try {
+      const level = r.hints.length === 0 ? 1 : 2;
+      const res = await api.hint({ mode: modeRef.current, level });
+      applyRun(res.run);
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setBusy(null);
+    }
+  }, [applyRun, handleApiError]);
+
+  /** Free replay in practice mode: no score, streak or stats. */
+  const replay = useCallback(() => {
+    setPlayMode('practice');
+    clearQueue();
+    setMissFlashes([]);
+    startRef.current = null;
+    seqRef.current = 0;
+    runRef.current = null;
+    setRun(null);
+    setResult(null);
+    setFinaleAt(null);
+    setConnection('ok');
+    setPhase('play');
+  }, [clearQueue, setPlayMode]);
+
+  const share = useCallback(async () => {
+    setBusy('share');
+    try {
+      await api.share();
+      setResult((r) => (r ? { ...r, shared: true } : r));
+      toast('Result shared in the comments');
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.code === 'ALREADY_SHARED') {
+        setResult((r) => (r ? { ...r, shared: true } : r));
+      } else if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN') {
+        promptLogin();
+      } else {
+        flashNotice('Could not post the comment. Try again.');
+      }
+    } finally {
+      setBusy(null);
+    }
+  }, [flashNotice]);
+
+  const join = useCallback(async () => {
+    setBusy('join');
+    try {
+      await api.join();
+      setResult((r) => (r ? { ...r, showJoin: false } : r));
+      toast('Joined. See you under tomorrow’s sky');
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN') promptLogin();
+      else flashNotice('Could not join right now.');
+    } finally {
+      setBusy(null);
+    }
+  }, [flashNotice]);
+
+  const foundEdges = run?.foundEdges ?? [];
+  const user = data?.user ?? null;
+
+  return {
+    phase,
+    error,
+    notice,
+    connection,
+    busy,
+    data,
+    sky: data?.sky ?? null,
+    user,
+    isToday: data?.isToday ?? true,
+    mode,
+    run,
+    foundEdges,
+    totalEdges: run?.totalEdges ?? data?.sky.shape.edgeCount ?? 0,
+    misses: run?.misses ?? 0,
+    hints: run?.hints ?? [],
+    pending,
+    missFlashes,
+    finaleAt,
+    result,
+    clockOffset,
+    reducedMotion,
+    showTutorial:
+      phase === 'play' && !tutorialDone && !user?.seenTutorial && foundEdges.length === 0,
+    actions: {
+      touch,
+      submitSegment,
+      requestHint,
+      retryConnection,
+      replay,
+      share,
+      join,
+      reload,
+    },
+  };
+}
+
+export type SkyGame = ReturnType<typeof useSky>;

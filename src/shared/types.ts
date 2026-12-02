@@ -1,79 +1,165 @@
+// src/shared/types.ts
+// Shared domain types for Nebus. Jointly owned by A (server) and B (client).
+// Change policy: adding an optional field is allowed in a normal PR.
+// Renaming, removing or changing the meaning of a field needs a PR approved by both.
+// This file must stay free of runtime dependencies (no imports from @devvit/*).
+
+/** UTC calendar day, format "YYYY-MM-DD". */
+export type DateKey = string;
+
+// ---------------------------------------------------------------------------
+// Sky geometry
+// ---------------------------------------------------------------------------
+
 /**
- * Every coordinate lives in the unit square [0, 1]², x to the right, y down.
- * The server never thinks in pixels; the client multiplies by its canvas size.
+ * Logical sky size. Every star coordinate is expressed in these units.
+ * The client scales the sky uniformly (letterbox, ratio 2:3) with
+ * scale = min(viewWidth / SKY_WIDTH, viewHeight / SKY_HEIGHT).
+ * At 320 CSS px wide the scale is 1, so MIN_STAR_DISTANCE keeps 44 px touch targets.
  */
-export type Point = { x: number; y: number };
+export const SKY_WIDTH = 320;
+export const SKY_HEIGHT = 480;
 
-/** A star of the sky. `id` is its index in Sky.stars. */
-export type Star = Point & {
-  id: number;
-  /** Apparent magnitude: smaller is brighter. The client maps it to 3 sizes. */
-  mag: number;
-};
+/** Minimum distance between two stars, in sky units. */
+export const MIN_STAR_DISTANCE = 44;
 
-/** An undirected segment between two star ids. [a, b] and [b, a] are the same. */
-export type Edge = [number, number];
+/** Margin between the figure and the sky border, in sky units. */
+export const SKY_MARGIN = 24;
+
+/** Touch radius around a star, in CSS pixels (client only, not sky units). */
+export const TOUCH_RADIUS_PX = 22;
+
+/** Position tolerance of the uniqueness verifier, in sky units. */
+export const VERIFY_TOLERANCE = 6;
+
+/** Day number 1 of the public numbering ("Nebus #1"). TODO: set to the first public post date. */
+export const SKY_EPOCH: DateKey = '2026-12-08';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Public star id. The server shuffles star order before assigning ids,
+ * so an id never hints at whether a star belongs to the figure.
+ */
+export type StarId = number;
+
+/** 1 = brightest and largest, 3 = faintest. */
+export type Magnitude = 1 | 2 | 3;
+
+export interface Star {
+  id: StarId;
+  /** Sky units, 0..SKY_WIDTH */
+  x: number;
+  /** Sky units, 0..SKY_HEIGHT */
+  y: number;
+  mag: Magnitude;
+  /** Slow twinkle (about 25% of stars). Ignored when prefers-reduced-motion is set. */
+  twinkle: boolean;
+}
+
+/** Undirected segment between two stars. Invariant: edge[0] < edge[1]. */
+export type Edge = readonly [StarId, StarId];
 
 export type Difficulty = 1 | 2 | 3 | 4;
 
-export type ShapeSource = 'real' | 'invented' | 'player';
+// ---------------------------------------------------------------------------
+// Figure (shape) shown to the player
+// ---------------------------------------------------------------------------
 
-/**
- * The figure shown on the target card. It has its own unit square and its own
- * indices: they are NOT sky star ids, so the preview never leaks the solution.
- */
-export type ShapePreview = {
+export type ShapeCredit =
+  | { kind: 'real' }
+  | { kind: 'invented' }
+  | { kind: 'player'; username: string };
+
+export interface ShapePreview {
+  id: string;
+  /** Display name, e.g. "Orion". Rendered in mono caps under the figure. */
   name: string;
-  source: ShapeSource;
-  /** "Figure by u/name" for player shapes, null otherwise. */
-  credit: string | null;
-  stars: Point[];
-  edges: Edge[];
-  /** True on easy days: the preview is drawn in the same orientation as in the sky. */
-  skyOriented: boolean;
-};
+  starCount: number;
+  edgeCount: number;
+  /** Figure stars normalized in the unit square (0..1). Not sky coordinates. */
+  points: Point[];
+  /** Pairs of indices into `points`. */
+  edges: ReadonlyArray<readonly [number, number]>;
+  /**
+   * 'sky': preview drawn with the same rotation as in the sky (easy days).
+   * 'canonical': preview drawn in its reference orientation.
+   * The server already applied the rotation to `points`; the client draws as is.
+   */
+  orientation: 'sky' | 'canonical';
+  credit: ShapeCredit;
+}
 
-export type Sky = {
-  /** UTC day, 'YYYY-MM-DD'. */
-  date: string;
-  /** Sky #14 */
+/** Everything the client may know about a sky before solving it. Never contains the solution. */
+export interface SkyPublic {
+  date: DateKey;
+  /** Public number, days since SKY_EPOCH + 1. */
   number: number;
   difficulty: Difficulty;
   stars: Star[];
   shape: ShapePreview;
-};
+}
 
-/** ranked: the one counted game of the day. free: replay or logged out. archive: a past day's post. */
-export type RunMode = 'ranked' | 'free' | 'archive';
+// ---------------------------------------------------------------------------
+// Runs
+// ---------------------------------------------------------------------------
 
-export type RunStatus = 'new' | 'playing' | 'solved';
+/**
+ * 'ranked': the single scored run of the day (today's post only).
+ * 'practice': free replay or archive post. No score, no streak, no stats.
+ */
+export type PlayMode = 'ranked' | 'practice';
 
-/** A rectangle of the sky, in unit-square coordinates. */
-export type Zone = { x: number; y: number; w: number; h: number };
+export type RunStatus = 'not_started' | 'playing' | 'won';
 
-export type Hint =
-  | { level: 1; zone: Zone }
-  | { level: 2; starId: number };
+export type Quadrant = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
-export type RunState = {
-  mode: RunMode;
+export type HintReveal =
+  | { level: 1; quadrant: Quadrant }
+  | { level: 2; starId: StarId };
+
+export interface RunState {
+  mode: PlayMode;
   status: RunStatus;
-  /** Validated segments, as sky star ids. */
-  found: Edge[];
-  /** Total number of segments in the figure. */
-  edgeCount: number;
+  foundEdges: Edge[];
+  totalEdges: number;
   misses: number;
-  hints: Hint[];
-  /**
-   * Milliseconds since the first segment was received by the server, measured
-   * when the response was built. null before the first segment.
-   * While playing, the client counts up from this value.
-   * Once status is 'solved', this is the final time and never changes.
-   */
-  elapsedMs: number | null;
-  /**
-   * Highest segment seq the server has accepted for this run, 0 if none.
-   * The client sends lastSeq + 1 next. /api/replay resets it to 0.
-   */
+  /** Ordered: hints[0] is level 1, hints[1] is level 2. */
+  hints: HintReveal[];
+  /** Server epoch ms, set by POST /api/start (first touch on the sky). */
+  startedAt: number | null;
+  /** Server epoch ms, set when the last edge is found. */
+  finishedAt: number | null;
+  /** Highest segment `seq` processed. The client sends lastSeq + 1 on its next attempt. */
   lastSeq: number;
-};
+}
+
+export interface UserPublic {
+  username: string;
+  /** Already reset to 0 by the server if the last solved day is older than yesterday (UTC). */
+  streak: number;
+  bestStreak: number;
+  totalSolved: number;
+  lastSolvedDate: DateKey | null;
+  /** True after the first valid segment ever. Hides the "Drag to the next star" hint forever. */
+  seenTutorial: boolean;
+  /** True once the player used the Join button. Devvit cannot read real subscriptions. */
+  joined: boolean;
+}
+
+export interface ResultStats {
+  /** finishedAt - startedAt, computed server side. */
+  timeMs: number;
+  misses: number;
+  hints: number;
+}
+
+export interface DayRank {
+  /** Players who finished today's ranked run. */
+  players: number;
+  /** Share of other players ranked strictly below. Null when players < 2. */
+  betterThanPct: number | null;
+}

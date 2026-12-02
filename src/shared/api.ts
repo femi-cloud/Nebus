@@ -1,113 +1,259 @@
-import type { Edge, Hint, RunState, ShapePreview, Sky } from './types';
+// src/shared/api.ts
+// HTTP contract between the client (B) and the Devvit Web server (A).
+// Same change policy as types.ts. All bodies are JSON. All routes need a logged-in user
+// except GET /api/sky, which returns `user: null` for logged-out viewers.
 
-export type ApiErrorCode =
-  /** Only for /api/share and /api/replay: logged-out players can still play. */
-  | 'NOT_LOGGED_IN'
-  | 'INVALID_STAR'
-  | 'NO_SKY'
-  | 'ALREADY_SOLVED'
-  | 'BAD_REQUEST'
-  | 'INTERNAL';
+import type {
+  DateKey,
+  DayRank,
+  Difficulty,
+  Edge,
+  HintReveal,
+  PlayMode,
+  ResultStats,
+  RunState,
+  ShapeCredit,
+  SkyPublic,
+  StarId,
+  UserPublic,
+} from './types';
 
-/** Every endpoint answers this shape with a 4xx/5xx status when it fails. */
-export type ApiError = {
-  type: 'error';
-  code: ApiErrorCode;
-  message: string;
-};
+export const API = {
+  sky: '/api/sky',
+  start: '/api/start',
+  segment: '/api/segment',
+  hint: '/api/hint',
+  result: '/api/result',
+  share: '/api/share',
+  join: '/api/join',
+} as const;
 
-/* GET /api/sky ------------------------------------------------------------ */
+/** Internal routes, called by Devvit only (scheduler, menu). Never called by the client. */
+export const INTERNAL = {
+  dailySky: '/internal/scheduler/daily-sky',
+  createPostMenu: '/internal/menu/create-post',
+} as const;
 
-export type SkyResponse = {
-  type: 'sky';
-  sky: Sky;
+// ---------------------------------------------------------------------------
+// GET /api/sky
+// Sky of the current post (resolved through context.postId) + player state.
+// ---------------------------------------------------------------------------
+
+export interface SkyResponse {
+  sky: SkyPublic;
+  /** True if the post date is today (UTC). False means archive: practice only. */
+  isToday: boolean;
+  /** Ranked run of this post for this user, null if never started. */
+  rankedRun: RunState | null;
+  /** Current practice run, null if none. */
+  practiceRun: RunState | null;
+  user: UserPublic | null;
+  /** Epoch ms of the next 00:00 UTC, for the countdown. */
+  nextSkyAt: number;
+  /** Server epoch ms, lets the client correct its clock for the timer. */
+  serverNow: number;
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/start
+// Called on the first touch on the sky. Sets startedAt server side.
+// Ranked: idempotent, returns the existing run if already playing.
+// Practice: always starts a fresh practice run (overwrites the previous one).
+// Errors: NOT_LOGGED_IN, NOT_TODAY (ranked on an archive post), ALREADY_PLAYED (ranked already won).
+// ---------------------------------------------------------------------------
+
+export interface StartRequest {
+  mode: PlayMode;
+}
+
+export interface StartResponse {
   run: RunState;
-  streak: number;
-  /** Show "Drag to the next star of the figure" until the first valid segment ever. */
-  showTutorial: boolean;
-  /** false → free run, no score or streak, the client keeps the progress. */
-  loggedIn: boolean;
-};
+  serverNow: number;
+}
 
-/* POST /api/segment ------------------------------------------------------- */
+// ---------------------------------------------------------------------------
+// POST /api/segment
+// One drag from star a to star b. Order of a and b does not matter.
+// `seq` must be run.lastSeq + 1. If seq <= lastSeq the server returns the stored
+// response of that seq without counting anything again (safe automatic retry).
+// valid: edge of the solution, newly found.
+// duplicate: edge of the solution already found, no penalty.
+// miss: any other pair of existing stars (including near-match decoys), misses + 1.
+// Errors: NOT_LOGGED_IN, RUN_NOT_STARTED, RUN_FINISHED, INVALID_STARS (a == b or unknown id), BAD_SEQ (seq > lastSeq + 1).
+// ---------------------------------------------------------------------------
 
-export type SegmentRequest = {
-  a: number;
-  b: number;
-  /**
-   * RunState.lastSeq + 1. If a retry reaches the server twice, the server
-   * answers the same thing and does not count it again.
-   * Ignored when logged out: send any value.
-   */
+export interface SegmentRequest {
+  mode: PlayMode;
   seq: number;
-};
+  a: StarId;
+  b: StarId;
+}
 
-/**
- * already: the segment was found before, no penalty.
- * Never returned when logged out (the server has no memory of the run):
- * the client must skip segments already in its local `found`.
- */
-export type SegmentResult = 'valid' | 'miss' | 'already';
+export type SegmentResult = 'valid' | 'duplicate' | 'miss';
 
-export type SegmentResponse = {
-  type: 'segment';
+export interface SegmentResponse {
   result: SegmentResult;
+  /** Normalized pair (smaller id first). */
   edge: Edge;
-  /**
-   * null when logged out: the server only judges the segment, and the client
-   * updates its local RunState (found, misses, status) itself.
-   */
-  run: RunState | null;
-};
+  /** Run after this segment. status === 'won' ends the game: client plays the finale then calls /api/result. */
+  run: RunState;
+}
 
-/* POST /api/hint ---------------------------------------------------------- */
+// ---------------------------------------------------------------------------
+// POST /api/hint
+// level 1: quadrant holding the figure centroid. level 2: one figure star not yet linked.
+// Level 2 requires level 1. Asking again for a level already used returns it without cost.
+// Errors: NOT_LOGGED_IN, RUN_NOT_STARTED, RUN_FINISHED, HINT_ORDER.
+// ---------------------------------------------------------------------------
 
-export type HintRequest = { level: 1 | 2 };
+export interface HintRequest {
+  mode: PlayMode;
+  level: 1 | 2;
+}
 
-export type HintResponse = {
-  type: 'hint';
-  hint: Hint;
-  /** null when logged out: the client adds the hint to its local RunState. */
-  run: RunState | null;
-};
+export interface HintResponse {
+  hint: HintReveal;
+  run: RunState;
+}
 
-/* GET /api/result --------------------------------------------------------- */
+// ---------------------------------------------------------------------------
+// GET /api/result?mode=ranked|practice
+// Only once the run is won. Reveals the solution (safe at that point).
+// Practice: rank, shareText and flair are null, streak unchanged.
+// Errors: NOT_LOGGED_IN, NOT_FINISHED.
+// ---------------------------------------------------------------------------
 
-export type ResultResponse = {
-  type: 'result';
-  date: string;
+export interface ResultResponse {
+  date: DateKey;
   number: number;
-  shape: ShapePreview;
+  mode: PlayMode;
+  difficulty: Difficulty;
+  shapeName: string;
+  credit: ShapeCredit;
   /** One educational line for real constellations, null otherwise. */
   fact: string | null;
-  /** null when logged out: the client shows its local run and time instead. */
-  run: RunState | null;
-  timeMs: number | null;
-  /** "Faster than 71% of today's stargazers". null outside ranked mode. */
-  percentile: number | null;
-  /** Players who solved today's sky so far. */
-  solvers: number;
+  solution: Edge[];
+  stats: ResultStats;
+  rank: DayRank | null;
   streak: number;
   bestStreak: number;
-  /** Epoch ms of the next sky (next 00:00 UTC), for the countdown. */
+  /** Flair text granted by this win ("Observer", "Astronomer", "Sky Cartographer"), null if none. */
+  flair: string | null;
+  /** Spoiler-free comment text, null in practice. */
+  shareText: string | null;
+  /** True if the result was already shared today. */
+  shared: boolean;
+  /** Show the Join invitation (false once the player used Join). */
+  showJoin: boolean;
   nextSkyAt: number;
-  /** false → show the "join the subreddit" invite. */
-  subscribed: boolean;
-};
+}
 
-/* POST /api/share (no body) ---------------------------------------------- */
+// ---------------------------------------------------------------------------
+// POST /api/share   (no body)
+// Posts shareText as a comment under the current post, as the user (runAs: 'USER').
+// Ranked run only, once per day.
+// Errors: NOT_LOGGED_IN, NOT_FINISHED, ALREADY_SHARED, REDDIT_ERROR.
+// ---------------------------------------------------------------------------
 
-export type ShareResponse = {
-  type: 'share';
+export interface ShareResponse {
   commentId: string;
-  /** The text posted, e.g. "Sky #14 · Orion · 1:42 · 0 misses · 0 hints". */
-  text: string;
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/join   (no body)
+// Subscribes the user to the current subreddit and stores joined = true.
+// Errors: NOT_LOGGED_IN, REDDIT_ERROR.
+// ---------------------------------------------------------------------------
+
+export interface JoinResponse {
+  joined: true;
+}
+
+// ---------------------------------------------------------------------------
+// Errors
+// Every non-2xx response has this body.
+// ---------------------------------------------------------------------------
+
+export type ErrorCode =
+  | 'NOT_LOGGED_IN'
+  | 'NO_SKY_FOR_POST'
+  | 'NOT_TODAY'
+  | 'ALREADY_PLAYED'
+  | 'RUN_NOT_STARTED'
+  | 'RUN_FINISHED'
+  | 'INVALID_STARS'
+  | 'BAD_SEQ'
+  | 'HINT_ORDER'
+  | 'NOT_FINISHED'
+  | 'ALREADY_SHARED'
+  | 'REDDIT_ERROR'
+  | 'INTERNAL';
+
+export interface ApiError {
+  error: ErrorCode;
+  message: string;
+}
+
+export const ERROR_STATUS: Record<ErrorCode, number> = {
+  NOT_LOGGED_IN: 401,
+  NO_SKY_FOR_POST: 404,
+  NOT_TODAY: 409,
+  ALREADY_PLAYED: 409,
+  RUN_NOT_STARTED: 409,
+  RUN_FINISHED: 409,
+  INVALID_STARS: 400,
+  BAD_SEQ: 400,
+  HINT_ORDER: 409,
+  NOT_FINISHED: 409,
+  ALREADY_SHARED: 409,
+  REDDIT_ERROR: 502,
+  INTERNAL: 500,
 };
 
-/* POST /api/replay (no body) --------------------------------------------- */
+/** Client retries automatically (3 attempts) only on these: network failure, 5xx. Never on 4xx. */
+export const RETRYABLE_STATUS = [500, 502, 503, 504] as const;
 
-/** Starts a free run on the same sky. Only allowed once the ranked run is solved. */
-export type ReplayResponse = {
-  type: 'replay';
-  run: RunState;
-};
+// ---------------------------------------------------------------------------
+// Shared helpers (pure, used by both sides)
+// ---------------------------------------------------------------------------
+
+/** Normalizes a pair so that edge[0] < edge[1]. */
+export function toEdge(a: StarId, b: StarId): Edge {
+  return a < b ? [a, b] : [b, a];
+}
+
+/** Ranking score, lower is better: misses, then hints, then time (tenths of a second, capped). */
+export function compositeScore(stats: ResultStats): number {
+  const tenths = Math.min(Math.round(stats.timeMs / 100), 99_999);
+  return stats.misses * 1_000_000 + stats.hints * 100_000 + tenths;
+}
+
+/** "1:42" style duration. */
+export function formatDuration(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Spoiler-free share line, e.g. "Nebus #14 · Orion · ★★★☆ · 1:42 · 0 misses · 0 hints".
+ * The four star glyphs show the difficulty (filled = level). Never includes a position or a quadrant.
+ */
+export function buildShareText(
+  number: number,
+  shapeName: string,
+  difficulty: Difficulty,
+  stats: ResultStats,
+): string {
+  const diff = '★'.repeat(difficulty) + '☆'.repeat(4 - difficulty);
+  const misses = `${stats.misses} ${stats.misses === 1 ? 'miss' : 'misses'}`;
+  const hints = `${stats.hints} ${stats.hints === 1 ? 'hint' : 'hints'}`;
+  return `Nebus #${number} · ${shapeName} · ${diff} · ${formatDuration(stats.timeMs)} · ${misses} · ${hints}`;
+}
+
+/** betterThanPct from a 0-based ascending rank (0 = best) and the number of players. */
+export function betterThanPct(rank: number, players: number): number | null {
+  if (players < 2) return null;
+  return Math.round((100 * (players - 1 - rank)) / (players - 1));
+}

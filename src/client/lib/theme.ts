@@ -1,0 +1,17 @@
+// Color tokens for canvas drawing. Same values as the @theme block in index.css.
+
+export const COLORS = {
+  ink: '#0A0F24',
+  night: '#131A36',
+  edge: '#232C52',
+  starlight: '#EEF0F7',
+  haze: '#A3ABC8',
+  gold: '#F2C46D',
+  miss: '#6B7398',
+} as const;
+
+/** Duration of the dashed miss segment before it disappears. */
+export const MISS_FADE_MS = 600;
+
+/** Delay between two lines lighting up in the finale. */
+export const FINALE_STEP_MS = 80;

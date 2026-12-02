@@ -33,3 +33,11 @@ A starter to build web applications on Reddit's developer platform
 ## Credits
 
 Constellation lines and star magnitudes come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD-3-Clause).
+
+Fonts, served locally from `public/fonts` and licensed under the [SIL Open Font License 1.1](https://openfontlicense.org):
+
+- [Space Grotesk](https://github.com/floriankarsten/space-grotesk) by Florian Karsten
+- [Inter](https://github.com/rsms/inter) by Rasmus Andersson
+- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) by JetBrains
+
+Font files obtained through [Fontsource](https://fontsource.org).
