@@ -18,17 +18,40 @@ interface TopBarProps {
   finishedAt: number | null;
   /** serverNow - Date.now(), so the display matches the server clock. */
   clockOffset: number;
+  /** Blitz: time limit in ms. The timer then counts down. Null for a normal run. */
+  limitMs: number | null;
 }
 
 function Timer({
   startedAt,
   finishedAt,
   clockOffset,
-}: Pick<TopBarProps, 'startedAt' | 'finishedAt' | 'clockOffset'>) {
+  limitMs,
+}: Pick<TopBarProps, 'startedAt' | 'finishedAt' | 'clockOffset' | 'limitMs'>) {
   const running = startedAt !== null && finishedAt === null;
   const now = useNow(250, running);
   const end = finishedAt ?? now + clockOffset;
   const elapsed = startedAt === null ? 0 : Math.max(0, end - startedAt);
+  if (limitMs !== null) {
+    const left = Math.max(0, limitMs - elapsed);
+    // Round up so the display reads 0:00 exactly when the time is up.
+    const shown = Math.ceil(left / 1000) * 1000;
+    return (
+      <span
+        className={`label-mono flex items-center gap-1 text-xs tracking-wider ${
+          left <= 10_000 ? 'font-bold text-starlight' : 'text-starlight'
+        }`}
+      >
+        <ClockIcon
+          size={14}
+          className={
+            left <= 10_000 ? 'animate-pulse text-starlight' : 'text-haze'
+          }
+        />
+        <span aria-label="Time left">{formatDuration(shown)}</span>
+      </span>
+    );
+  }
   return (
     <span className="label-mono flex items-center gap-1 text-xs tracking-wider text-starlight">
       <ClockIcon size={14} className="text-haze" />
@@ -45,7 +68,9 @@ export function TopBar(props: TopBarProps) {
         <ShapeGlyph points={shape.points} edges={shape.edges} size={36} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-base font-bold leading-tight">{shape.name}</p>
+        <p className="truncate font-display text-base font-bold leading-tight">
+          {shape.name}
+        </p>
         <p className="label-mono text-[11px] text-haze">
           {found}/{total} lines
         </p>
@@ -55,6 +80,7 @@ export function TopBar(props: TopBarProps) {
           startedAt={props.startedAt}
           finishedAt={props.finishedAt}
           clockOffset={props.clockOffset}
+          limitMs={props.limitMs}
         />
         <span
           className="label-mono flex items-center gap-1 text-xs tracking-wider text-haze"

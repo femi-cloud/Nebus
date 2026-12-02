@@ -24,7 +24,8 @@ export function ShapeGlyph({
   title,
   className,
 }: ShapeGlyphProps) {
-  const color = tone === 'gold' ? 'var(--color-gold)' : 'var(--color-starlight)';
+  const color =
+    tone === 'gold' ? 'var(--color-gold)' : 'var(--color-starlight)';
   const labelled = title !== undefined;
   return (
     <svg

@@ -37,6 +37,7 @@ import {
   type StarId,
   type UserPublic,
 } from '../../shared/types';
+import { TUTORIAL_SEEN_KEY } from './tutorial';
 
 // Flags -------------------------------------------------------------------------
 
@@ -107,7 +108,12 @@ function pickMagnitude(rand: () => number): Magnitude {
 }
 
 function buildSky(date: DateKey): MockSky {
-  const rand = mulberry32([...date].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261));
+  const rand = mulberry32(
+    [...date].reduce(
+      (h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619),
+      2166136261
+    )
+  );
 
   // Place the figure: rotation around its center, then translation into the sky.
   const angle = ((rand() - 0.5) * Math.PI) / 5;
@@ -125,8 +131,12 @@ function buildSky(date: DateKey): MockSky {
   // Decoys: rejection sampling with a minimum distance (good enough for a mock).
   const points: Point[] = [...figure];
   for (let tries = 0; tries < 5000 && points.length < STAR_COUNT; tries++) {
-    const c = { x: 16 + rand() * (SKY_WIDTH - 32), y: 16 + rand() * (SKY_HEIGHT - 32) };
-    if (points.every((p) => Math.hypot(p.x - c.x, p.y - c.y) >= MIN_DIST)) points.push(c);
+    const c = {
+      x: 16 + rand() * (SKY_WIDTH - 32),
+      y: 16 + rand() * (SKY_HEIGHT - 32),
+    };
+    if (points.every((p) => Math.hypot(p.x - c.x, p.y - c.y) >= MIN_DIST))
+      points.push(c);
   }
 
   // Shuffle before assigning public ids, so ids never hint at the figure.
@@ -150,7 +160,9 @@ function buildSky(date: DateKey): MockSky {
   });
 
   const figureIds = figure.map((_, i) => idOf.get(i) as StarId);
-  const solution = FIGURE_EDGES.map(([a, b]) => toEdge(figureIds[a] as StarId, figureIds[b] as StarId));
+  const solution = FIGURE_EDGES.map(([a, b]) =>
+    toEdge(figureIds[a] as StarId, figureIds[b] as StarId)
+  );
 
   // Preview in sky orientation, normalized into the unit square.
   const xs = figure.map((p) => p.x);
@@ -169,7 +181,8 @@ function buildSky(date: DateKey): MockSky {
     centroid.x < SKY_WIDTH / 2 ? 'left' : 'right'
   }`;
 
-  const dayMs = Date.parse(`${date}T00:00:00Z`) - Date.parse(`${SKY_EPOCH}T00:00:00Z`);
+  const dayMs =
+    Date.parse(`${date}T00:00:00Z`) - Date.parse(`${SKY_EPOCH}T00:00:00Z`);
 
   return {
     pub: {
@@ -182,7 +195,10 @@ function buildSky(date: DateKey): MockSky {
         name: 'Big Dipper',
         starCount: FIGURE.length,
         edgeCount: FIGURE_EDGES.length,
-        points: figure.map((p) => ({ x: (p.x - minX) / size + padX, y: (p.y - minY) / size + padY })),
+        points: figure.map((p) => ({
+          x: (p.x - minX) / size + padX,
+          y: (p.y - minY) / size + padY,
+        })),
         edges: FIGURE_EDGES,
         orientation: 'sky',
         credit: { kind: 'real' },
@@ -243,7 +259,14 @@ function freshUser(date: DateKey): UserPublic {
 }
 
 function loadDb(date: DateKey): MockDb {
-  if (params.has('mockreset')) return { ranked: null, practice: null, user: freshUser(date) };
+  if (params.has('mockreset')) {
+    try {
+      window.localStorage.removeItem(TUTORIAL_SEEN_KEY);
+    } catch {
+      // ignore
+    }
+    return { ranked: null, practice: null, user: freshUser(date) };
+  }
   const raw = storageGet(dbKey(date));
   if (raw) {
     try {
@@ -280,7 +303,8 @@ function fail(code: ErrorCode, message: string): never {
   throw new MockError(code, message);
 }
 
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const delay = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function nextMidnightUtc(): number {
   const d = new Date();
@@ -320,7 +344,8 @@ function handleSky(sky: MockSky, db: MockDb): SkyResponse {
 function handleStart(sky: MockSky, db: MockDb, body: StartRequest) {
   if (body.mode === 'ranked') {
     if (ARCHIVE) fail('NOT_TODAY', 'Ranked runs are only for today’s post');
-    if (db.ranked?.run.status === 'won') fail('ALREADY_PLAYED', 'Already played today');
+    if (db.ranked?.run.status === 'won')
+      fail('ALREADY_PLAYED', 'Already played today');
     if (db.ranked) return { run: db.ranked.run, serverNow: Date.now() };
   }
   const run: RunState = {
@@ -340,12 +365,17 @@ function handleStart(sky: MockSky, db: MockDb, body: StartRequest) {
   return { run, serverNow: Date.now() };
 }
 
-function handleSegment(sky: MockSky, db: MockDb, body: SegmentRequest): SegmentResponse {
+function handleSegment(
+  sky: MockSky,
+  db: MockDb,
+  body: SegmentRequest
+): SegmentResponse {
   const slotRun = requireRun(db, body.mode);
   const stored = slotRun.responses[body.seq];
   if (body.seq <= slotRun.run.lastSeq && stored) return stored;
   if (slotRun.run.status === 'won') fail('RUN_FINISHED', 'Run already won');
-  if (body.seq !== slotRun.run.lastSeq + 1) fail('BAD_SEQ', `Expected seq ${slotRun.run.lastSeq + 1}`);
+  if (body.seq !== slotRun.run.lastSeq + 1)
+    fail('BAD_SEQ', `Expected seq ${slotRun.run.lastSeq + 1}`);
   const ids = new Set(sky.pub.stars.map((s) => s.id));
   if (body.a === body.b || !ids.has(body.a) || !ids.has(body.b)) {
     fail('INVALID_STARS', 'Unknown star or same star twice');
@@ -393,23 +423,31 @@ function handleHint(sky: MockSky, db: MockDb, body: HintRequest) {
   if (run.status === 'won') fail('RUN_FINISHED', 'Run already won');
   const existing = run.hints[body.level - 1];
   if (existing) return { hint: existing, run };
-  if (body.level === 2 && run.hints.length < 1) fail('HINT_ORDER', 'Level 1 first');
+  if (body.level === 2 && run.hints.length < 1)
+    fail('HINT_ORDER', 'Level 1 first');
 
   let hint: HintReveal;
   if (body.level === 1) {
     hint = { level: 1, quadrant: sky.quadrant };
   } else {
     const linked = new Set(run.foundEdges.flat());
-    const starId = sky.figureIds.find((id) => !linked.has(id)) ?? (sky.figureIds[0] as StarId);
+    const starId =
+      sky.figureIds.find((id) => !linked.has(id)) ??
+      (sky.figureIds[0] as StarId);
     hint = { level: 2, starId };
   }
   run.hints = [...run.hints, hint];
   return { hint, run };
 }
 
-function handleResult(sky: MockSky, db: MockDb, mode: PlayMode): ResultResponse {
+function handleResult(
+  sky: MockSky,
+  db: MockDb,
+  mode: PlayMode
+): ResultResponse {
   const slotRun = slot(db, mode);
-  if (!slotRun || slotRun.run.status !== 'won') fail('NOT_FINISHED', 'Run not won yet');
+  if (!slotRun || slotRun.run.status !== 'won')
+    fail('NOT_FINISHED', 'Run not won yet');
   const run = slotRun.run;
   const stats = {
     timeMs: (run.finishedAt ?? Date.now()) - (run.startedAt ?? Date.now()),
@@ -419,7 +457,11 @@ function handleResult(sky: MockSky, db: MockDb, mode: PlayMode): ResultResponse 
   const ranked = mode === 'ranked';
   const players = 37;
   const rank = Math.min(players - 1, run.misses * 6 + run.hints.length * 4 + 3);
-  const flairs: Record<number, string> = { 3: 'Observer', 7: 'Astronomer', 30: 'Sky Cartographer' };
+  const flairs: Record<number, string> = {
+    3: 'Observer',
+    7: 'Astronomer',
+    30: 'Sky Cartographer',
+  };
   return {
     date: sky.pub.date,
     number: sky.pub.number,
@@ -430,12 +472,19 @@ function handleResult(sky: MockSky, db: MockDb, mode: PlayMode): ResultResponse 
     fact: 'Its two end stars point toward Polaris, the North Star.',
     solution: sky.solution,
     stats,
-    rank: ranked ? { players, betterThanPct: betterThanPct(rank, players) } : null,
+    rank: ranked
+      ? { players, betterThanPct: betterThanPct(rank, players) }
+      : null,
     streak: db.user.streak,
     bestStreak: db.user.bestStreak,
     flair: ranked ? (flairs[db.user.streak] ?? null) : null,
     shareText: ranked
-      ? buildShareText(sky.pub.number, sky.pub.shape.name, sky.pub.difficulty, stats)
+      ? buildShareText(
+          sky.pub.number,
+          sky.pub.shape.name,
+          sky.pub.difficulty,
+          stats
+        )
       : null,
     shared: slotRun.shared,
     showJoin: !db.user.joined,
@@ -446,7 +495,10 @@ function handleResult(sky: MockSky, db: MockDb, mode: PlayMode): ResultResponse 
 // Entry point -------------------------------------------------------------------
 
 /** fetch-compatible handler. Errors follow the ApiError contract. */
-export async function mockFetch(path: string, init?: RequestInit): Promise<Response> {
+export async function mockFetch(
+  path: string,
+  init?: RequestInit
+): Promise<Response> {
   await delay(120 + Math.random() * 160);
 
   const date = ARCHIVE ? previousDay(todayKey()) : todayKey();
@@ -454,7 +506,8 @@ export async function mockFetch(path: string, init?: RequestInit): Promise<Respo
   const db = loadDb(date);
   const url = new URL(path, 'https://nebus.local');
   const method = (init?.method ?? 'GET').toUpperCase();
-  const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+  const body: unknown =
+    typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
 
   if (FLAKY && url.pathname === '/api/segment' && Math.random() < 0.3) {
     // Half of the failures happen after the server processed the segment (lost response).
@@ -488,11 +541,16 @@ export async function mockFetch(path: string, init?: RequestInit): Promise<Respo
         out = handleHint(sky, db, body as HintRequest);
         break;
       case 'GET /api/result':
-        out = handleResult(sky, db, url.searchParams.get('mode') === 'practice' ? 'practice' : 'ranked');
+        out = handleResult(
+          sky,
+          db,
+          url.searchParams.get('mode') === 'practice' ? 'practice' : 'ranked'
+        );
         break;
       case 'POST /api/share': {
         const r = db.ranked;
-        if (!r || r.run.status !== 'won') fail('NOT_FINISHED', 'Ranked run not won');
+        if (!r || r.run.status !== 'won')
+          fail('NOT_FINISHED', 'Ranked run not won');
         if (r.shared) fail('ALREADY_SHARED', 'Already shared today');
         r.shared = true;
         out = { commentId: `t1_mock${Date.now().toString(36)}` };
@@ -503,13 +561,22 @@ export async function mockFetch(path: string, init?: RequestInit): Promise<Respo
         out = { joined: true };
         break;
       default:
-        return json({ error: 'INTERNAL', message: `No mock for ${method} ${url.pathname}` }, 500);
+        return json(
+          {
+            error: 'INTERNAL',
+            message: `No mock for ${method} ${url.pathname}`,
+          },
+          500
+        );
     }
     saveDb(date, db);
     return json(out);
   } catch (err) {
     if (err instanceof MockError) {
-      return json({ error: err.code, message: err.message }, ERROR_STATUS[err.code]);
+      return json(
+        { error: err.code, message: err.message },
+        ERROR_STATUS[err.code]
+      );
     }
     return json({ error: 'INTERNAL', message: String(err) }, 500);
   }

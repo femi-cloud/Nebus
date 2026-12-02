@@ -3,15 +3,28 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { showLoginPrompt, showToast } from '@devvit/web/client';
-import { toEdge, type ResultResponse, type SegmentResponse, type SkyResponse } from '../../shared/api';
+import {
+  toEdge,
+  type ResultResponse,
+  type SegmentResponse,
+  type SkyResponse,
+} from '../../shared/api';
 import type { Edge, PlayMode, RunState, StarId } from '../../shared/types';
 import { ApiRequestError, api } from '../lib/api';
 import type { MissFlash, PendingSegment } from '../lib/drawSky';
 import { edgeKey } from '../lib/geometry';
 import { FINALE_STEP_MS, MISS_FADE_MS } from '../lib/theme';
+import {
+  hasSeenTutorialLocally,
+  markTutorialSeenLocally,
+} from '../lib/tutorial';
 import { useReducedMotion } from './useNow';
 
-export type Phase = 'loading' | 'error' | 'play' | 'finale' | 'result';
+export type Phase =
+  'loading' | 'error' | 'tutorial' | 'play' | 'finale' | 'timeup' | 'result';
+
+/** Time limit of a Blitz run (practice only, never ranked). */
+export const BLITZ_MS = 90_000;
 
 /** ok: all good. retrying: automatic retry in progress. lost: gave up, waiting for the player. */
 export type Connection = 'ok' | 'retrying' | 'lost';
@@ -26,7 +39,8 @@ interface QueueItem {
 
 function messageFor(err: unknown): string {
   if (err instanceof ApiRequestError) {
-    if (err.code === 'NO_SKY_FOR_POST') return 'No sky is linked to this post yet.';
+    if (err.code === 'NO_SKY_FOR_POST')
+      return 'No sky is linked to this post yet.';
     if (err.code === 'NETWORK') return 'Can’t reach the sky right now.';
     return err.message || 'Something went wrong.';
   }
@@ -74,6 +88,8 @@ export function useSky() {
   const [tutorialDone, setTutorialDone] = useState(false);
   const [finaleAt, setFinaleAt] = useState<number | null>(null);
   const [busy, setBusy] = useState<'hint' | 'share' | 'join' | null>(null);
+  /** Practice run with a 90 s limit. Client-side rule: the server sees a normal practice run. */
+  const [blitz, setBlitz] = useState(false);
 
   // Mirrors for async callbacks (never read during render).
   const dataRef = useRef<SkyResponse | null>(null);
@@ -104,7 +120,10 @@ export function useSky() {
     let value = next;
     // A late response (e.g. a hint answered after a segment) must not roll back found edges.
     if (next && cur && next.mode === cur.mode && next.lastSeq < cur.lastSeq) {
-      value = next.hints.length > cur.hints.length ? { ...cur, hints: next.hints } : cur;
+      value =
+        next.hints.length > cur.hints.length
+          ? { ...cur, hints: next.hints }
+          : cur;
     }
     runRef.current = value;
     setRun(value);
@@ -121,7 +140,7 @@ export function useSky() {
         key: q.key,
         edge: q.edge,
         status: q.failed ? 'failed' : 'pending',
-      })),
+      }))
     );
   }, []);
 
@@ -152,6 +171,7 @@ export function useSky() {
       setResult(null);
       setFinaleAt(null);
       setConnection('ok');
+      setBlitz(false);
 
       const m: PlayMode = res.isToday ? 'ranked' : 'practice';
       setPlayMode(m);
@@ -168,9 +188,12 @@ export function useSky() {
       const resumable = saved && saved.status === 'playing' ? saved : null;
       applyRun(resumable);
       seqRef.current = resumable?.lastSeq ?? 0;
-      setPhase('play');
+      // First visit: short tutorial sky before the real one.
+      const firstVisit =
+        !resumable && !res.user?.seenTutorial && !hasSeenTutorialLocally();
+      setPhase(firstVisit ? 'tutorial' : 'play');
     },
-    [applyRun, clearQueue, openResult, setPlayMode],
+    [applyRun, clearQueue, openResult, setPlayMode]
   );
 
   const onLoadError = useCallback((err: unknown) => {
@@ -180,7 +203,7 @@ export function useSky() {
 
   const load = useCallback(
     () => api.getSky().then(applySky, onLoadError),
-    [applySky, onLoadError],
+    [applySky, onLoadError]
   );
 
   useEffect(() => {
@@ -220,7 +243,7 @@ export function useSky() {
           flashNotice(err.message || 'Something went wrong.');
       }
     },
-    [flashNotice, load],
+    [flashNotice, load]
   );
 
   const ensureStarted = useCallback((): Promise<boolean> => {
@@ -237,7 +260,7 @@ export function useSky() {
           startRef.current = null;
           handleApiError(err);
           return false;
-        },
+        }
       );
     }
     return startRef.current;
@@ -257,10 +280,13 @@ export function useSky() {
       setTutorialDone(true);
     } else if (res.result === 'miss') {
       const id = ++missIdRef.current;
-      setMissFlashes((list) => [...list, { id, edge: res.edge, at: performance.now() }]);
+      setMissFlashes((list) => [
+        ...list,
+        { id, edge: res.edge, at: performance.now() },
+      ]);
       window.setTimeout(
         () => setMissFlashes((list) => list.filter((m) => m.id !== id)),
-        MISS_FADE_MS + 50,
+        MISS_FADE_MS + 50
       );
     }
   }, []);
@@ -284,7 +310,7 @@ export function useSky() {
         try {
           const res = await api.segment(
             { mode: modeRef.current, seq, a: item.edge[0], b: item.edge[1] },
-            () => setConnection('retrying'),
+            () => setConnection('retrying')
           );
           if (gen !== genRef.current) break; // the run was reset meanwhile
           setConnection('ok');
@@ -302,7 +328,10 @@ export function useSky() {
           if (gen !== genRef.current) break;
           if (err instanceof ApiRequestError && err.retryable) {
             // Keep the item (same seq) at the head until the player retries.
-            queueRef.current = [{ ...item, failed: true }, ...queueRef.current.slice(1)];
+            queueRef.current = [
+              { ...item, failed: true },
+              ...queueRef.current.slice(1),
+            ];
             syncPending();
             setConnection('lost');
           } else {
@@ -315,7 +344,15 @@ export function useSky() {
     } finally {
       sendingRef.current = false;
     }
-  }, [applyRun, clearQueue, ensureStarted, finish, handleApiError, onSegmentResult, syncPending]);
+  }, [
+    applyRun,
+    clearQueue,
+    ensureStarted,
+    finish,
+    handleApiError,
+    onSegmentResult,
+    syncPending,
+  ]);
 
   /** First and every touch on the sky. Starts the run (server timer) on the first one. */
   const touch = useCallback(() => {
@@ -340,11 +377,14 @@ export function useSky() {
       // Already found: no request, no penalty.
       if (runRef.current?.foundEdges.some((e) => edgeKey(e) === key)) return;
       if (queueRef.current.some((q) => q.key === key)) return;
-      queueRef.current = [...queueRef.current, { key, edge, seq: null, failed: false }];
+      queueRef.current = [
+        ...queueRef.current,
+        { key, edge, seq: null, failed: false },
+      ];
       syncPending();
       void pump();
     },
-    [pump, syncPending],
+    [pump, syncPending]
   );
 
   const retryConnection = useCallback(() => {
@@ -369,20 +409,50 @@ export function useSky() {
     }
   }, [applyRun, handleApiError]);
 
-  /** Free replay in practice mode: no score, streak or stats. */
-  const replay = useCallback(() => {
-    setPlayMode('practice');
-    clearQueue();
-    setMissFlashes([]);
-    startRef.current = null;
-    seqRef.current = 0;
-    runRef.current = null;
-    setRun(null);
-    setResult(null);
-    setFinaleAt(null);
-    setConnection('ok');
+  const finishTutorial = useCallback(() => {
+    markTutorialSeenLocally();
     setPhase('play');
-  }, [clearQueue, setPlayMode]);
+  }, []);
+
+  /** Fresh practice run (no score, streak or stats), with or without the Blitz limit. */
+  const startPractice = useCallback(
+    (withBlitz: boolean) => {
+      setBlitz(withBlitz);
+      setPlayMode('practice');
+      clearQueue();
+      setMissFlashes([]);
+      startRef.current = null;
+      seqRef.current = 0;
+      runRef.current = null;
+      setRun(null);
+      setResult(null);
+      setFinaleAt(null);
+      setConnection('ok');
+      setPhase('play');
+    },
+    [clearQueue, setPlayMode]
+  );
+
+  const replay = useCallback(() => startPractice(false), [startPractice]);
+  const startBlitz = useCallback(() => startPractice(true), [startPractice]);
+
+  // Blitz: when the time is up, the run is over. In-flight segments are ignored.
+  const blitzDeadline =
+    blitz && run?.status === 'playing' && run.startedAt !== null
+      ? run.startedAt + BLITZ_MS
+      : null;
+  useEffect(() => {
+    if (blitzDeadline === null || phase !== 'play') return;
+    const left = blitzDeadline - (Date.now() + clockOffset);
+    const id = window.setTimeout(
+      () => {
+        clearQueue();
+        setPhase('timeup');
+      },
+      Math.max(0, left)
+    );
+    return () => window.clearTimeout(id);
+  }, [blitzDeadline, clearQueue, clockOffset, phase]);
 
   const share = useCallback(async () => {
     setBusy('share');
@@ -393,7 +463,10 @@ export function useSky() {
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === 'ALREADY_SHARED') {
         setResult((r) => (r ? { ...r, shared: true } : r));
-      } else if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN') {
+      } else if (
+        err instanceof ApiRequestError &&
+        err.code === 'NOT_LOGGED_IN'
+      ) {
         promptLogin();
       } else {
         flashNotice('Could not post the comment. Try again.');
@@ -410,7 +483,8 @@ export function useSky() {
       setResult((r) => (r ? { ...r, showJoin: false } : r));
       toast('Joined. See you under tomorrow’s sky');
     } catch (err) {
-      if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN') promptLogin();
+      if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN')
+        promptLogin();
       else flashNotice('Could not join right now.');
     } finally {
       setBusy(null);
@@ -442,14 +516,20 @@ export function useSky() {
     result,
     clockOffset,
     reducedMotion,
+    blitz,
     showTutorial:
-      phase === 'play' && !tutorialDone && !user?.seenTutorial && foundEdges.length === 0,
+      phase === 'play' &&
+      !tutorialDone &&
+      !user?.seenTutorial &&
+      foundEdges.length === 0,
     actions: {
       touch,
       submitSegment,
       requestHint,
       retryConnection,
       replay,
+      startBlitz,
+      finishTutorial,
       share,
       join,
       reload,

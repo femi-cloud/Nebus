@@ -46,7 +46,9 @@ function getFetch(): Promise<FetchLike> {
     // Dynamic import keeps the mock out of the main bundle once USE_MOCK is false.
     fetchImpl = USE_MOCK
       ? import('./mock').then((m) => m.mockFetch)
-      : Promise.resolve((path: string, init?: RequestInit) => fetch(path, init));
+      : Promise.resolve((path: string, init?: RequestInit) =>
+          fetch(path, init)
+        );
   }
   return fetchImpl;
 }
@@ -68,7 +70,10 @@ export class ApiRequestError extends Error {
 
   /** Network failure or 5xx: safe to send the same request again. */
   get retryable(): boolean {
-    return this.code === 'NETWORK' || (RETRYABLE_STATUS as readonly number[]).includes(this.status);
+    return (
+      this.code === 'NETWORK' ||
+      (RETRYABLE_STATUS as readonly number[]).includes(this.status)
+    );
   }
 }
 
@@ -86,9 +91,14 @@ function isApiError(body: unknown): body is ApiError {
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAYS_MS = [400, 1200];
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-async function once<T>(doFetch: FetchLike, path: string, init: RequestInit | undefined): Promise<T> {
+async function once<T>(
+  doFetch: FetchLike,
+  path: string,
+  init: RequestInit | undefined
+): Promise<T> {
   let res: Response;
   try {
     res = await doFetch(path, {
@@ -110,7 +120,8 @@ async function once<T>(doFetch: FetchLike, path: string, init: RequestInit | und
   }
 
   if (!res.ok) {
-    if (isApiError(body)) throw new ApiRequestError(res.status, body.error, body.message);
+    if (isApiError(body))
+      throw new ApiRequestError(res.status, body.error, body.message);
     throw new ApiRequestError(res.status, 'BAD_RESPONSE', `HTTP ${res.status}`);
   }
   return body as T;
@@ -123,7 +134,11 @@ interface RequestOptions {
   onRetry?: (attempt: number) => void;
 }
 
-async function request<T>(path: string, init?: RequestInit, opts: RequestOptions = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  opts: RequestOptions = {}
+): Promise<T> {
   const doFetch = await getFetch();
   const attempts = opts.retry === false ? 1 : MAX_ATTEMPTS;
   let lastError: ApiRequestError | null = null;
@@ -137,7 +152,9 @@ async function request<T>(path: string, init?: RequestInit, opts: RequestOptions
       return await once<T>(doFetch, path, init);
     } catch (err) {
       const apiErr =
-        err instanceof ApiRequestError ? err : new ApiRequestError(0, 'NETWORK', String(err));
+        err instanceof ApiRequestError
+          ? err
+          : new ApiRequestError(0, 'NETWORK', String(err));
       if (!apiErr.retryable) throw apiErr;
       lastError = apiErr;
     }
@@ -148,8 +165,11 @@ async function request<T>(path: string, init?: RequestInit, opts: RequestOptions
 const post = <T>(path: string, body?: unknown, opts?: RequestOptions) =>
   request<T>(
     path,
-    { method: 'POST', ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
-    opts,
+    {
+      method: 'POST',
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    },
+    opts
   );
 
 // Endpoints -------------------------------------------------------------------
@@ -157,7 +177,8 @@ const post = <T>(path: string, body?: unknown, opts?: RequestOptions) =>
 export const api = {
   getSky: () => request<SkyResponse>(API.sky),
 
-  start: (mode: PlayMode) => post<StartResponse>(API.start, { mode } satisfies StartRequest),
+  start: (mode: PlayMode) =>
+    post<StartResponse>(API.start, { mode } satisfies StartRequest),
 
   segment: (req: SegmentRequest, onRetry?: (attempt: number) => void) =>
     post<SegmentResponse>(API.segment, req, onRetry ? { onRetry } : {}),

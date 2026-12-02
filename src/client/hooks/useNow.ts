@@ -14,7 +14,9 @@ export function useNow(intervalMs = 1000, enabled = true): number {
 /** True when the user asked the system to reduce motion. */
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() =>
-    typeof window === 'undefined' ? false : window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    typeof window === 'undefined'
+      ? false
+      : window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');

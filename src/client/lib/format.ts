@@ -4,7 +4,11 @@ import type { DateKey } from '../../shared/types';
 export function formatSkyDate(date: DateKey): string {
   const d = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return date;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 /** "05:12:33" countdown, clamped at zero. */

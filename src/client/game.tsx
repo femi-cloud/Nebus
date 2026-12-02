@@ -6,8 +6,10 @@ import { showLoginPrompt } from '@devvit/web/client';
 import { ProgressBar } from './components/ProgressBar';
 import { ResultCard } from './components/ResultCard';
 import { SkyCanvas } from './components/SkyCanvas';
+import { ShapeGlyph } from './components/ShapeGlyph';
 import { TopBar } from './components/TopBar';
-import { useSky, type SkyGame } from './hooks/useSky';
+import { TutorialScreen } from './components/TutorialScreen';
+import { BLITZ_MS, useSky, type SkyGame } from './hooks/useSky';
 
 function login(): void {
   try {
@@ -19,14 +21,25 @@ function login(): void {
 
 function LoadingScreen() {
   return (
-    <main className="flex h-full flex-col items-center justify-center gap-3 px-6" aria-busy="true">
+    <main
+      className="flex h-full flex-col items-center justify-center gap-3 px-6"
+      aria-busy="true"
+    >
       <span className="h-2 w-2 animate-pulse rounded-full bg-starlight" />
-      <p className="label-mono animate-pulse text-xs text-haze">Charting tonight’s sky</p>
+      <p className="label-mono animate-pulse text-xs text-haze">
+        Charting tonight’s sky
+      </p>
     </main>
   );
 }
 
-function ErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
+function ErrorScreen({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
   return (
     <main className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
       <p className="label-mono text-xs text-haze">Clouds tonight</p>
@@ -67,6 +80,8 @@ function StatusLine({ game }: { game: SkyGame }) {
     content = game.notice;
   } else if (game.phase === 'finale') {
     content = <span className="text-gold">Figure complete</span>;
+  } else if (game.blitz && !game.run) {
+    content = 'Blitz: 90 seconds. The clock starts on your first touch.';
   } else if (game.showTutorial) {
     content = 'Drag to the next star of the figure';
   } else if (level2) {
@@ -76,7 +91,10 @@ function StatusLine({ game }: { game: SkyGame }) {
   }
 
   return (
-    <p className="flex min-h-6 items-center justify-center text-center text-sm text-haze" aria-live="polite">
+    <p
+      className="flex min-h-6 items-center justify-center text-center text-sm text-haze"
+      aria-live="polite"
+    >
       {content}
     </p>
   );
@@ -95,7 +113,9 @@ function PlayScreen({ game }: { game: SkyGame }) {
         </p>
       )}
       {game.isToday && game.mode === 'practice' && (
-        <p className="label-mono text-center text-[11px] text-haze">Practice · not ranked</p>
+        <p className="label-mono text-center text-[11px] text-haze">
+          {game.blitz ? 'Blitz' : 'Practice'} · not ranked
+        </p>
       )}
 
       <TopBar
@@ -110,6 +130,7 @@ function PlayScreen({ game }: { game: SkyGame }) {
         startedAt={game.run?.startedAt ?? null}
         finishedAt={game.run?.finishedAt ?? null}
         clockOffset={game.clockOffset}
+        limitMs={game.blitz ? BLITZ_MS : null}
       />
 
       <div className="relative min-h-0 flex-1">
@@ -144,6 +165,45 @@ function PlayScreen({ game }: { game: SkyGame }) {
   );
 }
 
+/** End of a Blitz run that ran out of time. */
+function TimeUpScreen({ game }: { game: SkyGame }) {
+  const sky = game.sky;
+  return (
+    <main className="mx-auto flex h-full w-full max-w-md flex-col items-center justify-center gap-5 px-6 text-center animate-fade-in">
+      <p className="label-mono text-xs text-haze">Blitz · time’s up</p>
+      {sky && (
+        <ShapeGlyph
+          points={sky.shape.points}
+          edges={sky.shape.edges}
+          size={120}
+        />
+      )}
+      <div>
+        <p className="font-display text-4xl font-bold leading-none">
+          {game.foundEdges.length}/{game.totalEdges}
+        </p>
+        <p className="label-mono mt-1 text-[11px] text-haze">lines in 1:30</p>
+      </div>
+      <div className="flex w-full flex-col gap-2">
+        <button
+          type="button"
+          onClick={game.actions.startBlitz}
+          className="h-12 rounded-button bg-gold font-semibold text-ink"
+        >
+          Try Blitz again
+        </button>
+        <button
+          type="button"
+          onClick={game.actions.replay}
+          className="h-11 rounded-button font-medium text-haze hover:text-starlight"
+        >
+          Practice without the clock
+        </button>
+      </div>
+    </main>
+  );
+}
+
 function App() {
   const game = useSky();
 
@@ -151,7 +211,21 @@ function App() {
     case 'loading':
       return <LoadingScreen />;
     case 'error':
-      return <ErrorScreen message={game.error ?? 'Something went wrong.'} onRetry={game.actions.reload} />;
+      return (
+        <ErrorScreen
+          message={game.error ?? 'Something went wrong.'}
+          onRetry={game.actions.reload}
+        />
+      );
+    case 'tutorial':
+      return (
+        <TutorialScreen
+          reducedMotion={game.reducedMotion}
+          onDone={game.actions.finishTutorial}
+        />
+      );
+    case 'timeup':
+      return <TimeUpScreen game={game} />;
     case 'result':
       return game.result && game.sky ? (
         <ResultCard
@@ -162,6 +236,8 @@ function App() {
           onShare={() => void game.actions.share()}
           onJoin={() => void game.actions.join()}
           onReplay={game.actions.replay}
+          onBlitz={game.actions.startBlitz}
+          blitz={game.blitz}
         />
       ) : (
         <LoadingScreen />
@@ -176,6 +252,6 @@ if (root) {
   createRoot(root).render(
     <StrictMode>
       <App />
-    </StrictMode>,
+    </StrictMode>
   );
 }

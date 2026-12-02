@@ -8,7 +8,12 @@ interface HintButtonProps {
   onClick: () => void;
 }
 
-export function HintButton({ used, disabled, loading, onClick }: HintButtonProps) {
+export function HintButton({
+  used,
+  disabled,
+  loading,
+  onClick,
+}: HintButtonProps) {
   const left = Math.max(0, 2 - used);
   const off = disabled || loading || left === 0;
   return (

@@ -18,8 +18,18 @@ interface UseTraceOptions {
   onSegment: (a: StarId, b: StarId) => void;
 }
 
-export function useTrace({ stars, viewportRef, enabled, onTouch, onSegment }: UseTraceOptions) {
-  const traceRef = useRef<TraceState>({ from: null, selected: null, pointer: null });
+export function useTrace({
+  stars,
+  viewportRef,
+  enabled,
+  onTouch,
+  onSegment,
+}: UseTraceOptions) {
+  const traceRef = useRef<TraceState>({
+    from: null,
+    selected: null,
+    pointer: null,
+  });
   const downRef = useRef<{ at: Point; moved: boolean } | null>(null);
 
   const localPos = (e: PointerEvent<HTMLElement>): Point => {
@@ -57,14 +67,17 @@ export function useTrace({ stars, viewportRef, enabled, onTouch, onSegment }: Us
       traceRef.current = { ...traceRef.current, from: star, pointer: at };
       downRef.current = { at, moved: false };
     },
-    [enabled, onSegment, onTouch, stars, viewportRef],
+    [enabled, onSegment, onTouch, stars, viewportRef]
   );
 
   const onPointerMove = useCallback((e: PointerEvent<HTMLElement>) => {
     const down = downRef.current;
     if (!down || traceRef.current.from === null) return;
     const at = localPos(e);
-    if (!down.moved && Math.hypot(at.x - down.at.x, at.y - down.at.y) > TAP_SLOP_PX) {
+    if (
+      !down.moved &&
+      Math.hypot(at.x - down.at.x, at.y - down.at.y) > TAP_SLOP_PX
+    ) {
       down.moved = true;
     }
     traceRef.current = { ...traceRef.current, pointer: at };
@@ -87,11 +100,12 @@ export function useTrace({ stars, viewportRef, enabled, onTouch, onSegment }: Us
         return;
       }
       // Released on the start star without moving: toggle tap selection.
-      const selected = !down.moved && traceRef.current.selected !== from ? from : null;
+      const selected =
+        !down.moved && traceRef.current.selected !== from ? from : null;
       traceRef.current = { from: null, selected, pointer: null };
       downRef.current = null;
     },
-    [onSegment, reset, stars, viewportRef],
+    [onSegment, reset, stars, viewportRef]
   );
 
   return {

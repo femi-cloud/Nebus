@@ -4,7 +4,13 @@ import { SKY_HEIGHT, SKY_WIDTH, type Star } from '../../shared/types';
 
 const RADIUS: Record<Star['mag'], number> = { 1: 3, 2: 2.1, 3: 1.4 };
 
-export function SkyPreview({ stars, className }: { stars: readonly Star[]; className?: string }) {
+export function SkyPreview({
+  stars,
+  className,
+}: {
+  stars: readonly Star[];
+  className?: string;
+}) {
   return (
     <svg
       viewBox={`0 0 ${SKY_WIDTH} ${SKY_HEIGHT}`}

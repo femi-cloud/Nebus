@@ -1,5 +1,11 @@
 /** One pill per line of the figure, gold once found. */
-export function ProgressBar({ found, total }: { found: number; total: number }) {
+export function ProgressBar({
+  found,
+  total,
+}: {
+  found: number;
+  total: number;
+}) {
   return (
     <div
       role="progressbar"

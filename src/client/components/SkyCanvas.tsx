@@ -2,7 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 import type { Edge, HintReveal, Star, StarId } from '../../shared/types';
-import { drawSky, type MissFlash, type PendingSegment, type SkyScene } from '../lib/drawSky';
+import {
+  drawSky,
+  type MissFlash,
+  type PendingSegment,
+  type SkyScene,
+} from '../lib/drawSky';
 import { computeViewport, type Viewport } from '../lib/geometry';
 import { useTrace } from '../hooks/useTrace';
 

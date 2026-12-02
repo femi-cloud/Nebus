@@ -61,7 +61,7 @@ export function drawSky(
   trace: TraceState,
   vp: Viewport,
   now: number,
-  mountedAt: number,
+  mountedAt: number
 ): void {
   const { stars, reducedMotion } = scene;
   const byId = new Map(stars.map((s) => [s.id, s]));
@@ -84,7 +84,13 @@ export function drawSky(
     ctx.strokeStyle = COLORS.edge;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(tl.x + 4, tl.y + 4, r.w * vp.scale - 8, r.h * vp.scale - 8, 20);
+    ctx.roundRect(
+      tl.x + 4,
+      tl.y + 4,
+      r.w * vp.scale - 8,
+      r.h * vp.scale - 8,
+      20
+    );
     ctx.fill();
     ctx.stroke();
   }
@@ -114,7 +120,10 @@ export function drawSky(
     const b = pos(seg.edge[1]);
     if (!a || !b) continue;
     ctx.save();
-    ctx.strokeStyle = withAlpha(seg.status === 'failed' ? COLORS.miss : COLORS.gold, 0.55);
+    ctx.strokeStyle = withAlpha(
+      seg.status === 'failed' ? COLORS.miss : COLORS.gold,
+      0.55
+    );
     ctx.lineWidth = 2 * unit;
     if (seg.status === 'failed') ctx.setLineDash([2 * unit, 5 * unit]);
     line(ctx, a, b);
@@ -156,8 +165,12 @@ export function drawSky(
     const r = STAR_RADIUS[star.mag] * unit;
     let alpha = 1;
     if (!reducedMotion) {
-      alpha *= Math.max(0, Math.min(1, (now - mountedAt - (i % 16) * 35) / APPEAR_MS));
-      if (star.twinkle) alpha *= 0.72 + 0.28 * Math.sin(now / 900 + star.id * 1.7);
+      alpha *= Math.max(
+        0,
+        Math.min(1, (now - mountedAt - (i % 16) * 35) / APPEAR_MS)
+      );
+      if (star.twinkle)
+        alpha *= 0.72 + 0.28 * Math.sin(now / 900 + star.id * 1.7);
     }
     if (alpha <= 0) return;
 
@@ -166,7 +179,10 @@ export function drawSky(
     ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = withAlpha(linked.has(star.id) ? COLORS.gold : COLORS.starlight, alpha);
+    ctx.fillStyle = withAlpha(
+      linked.has(star.id) ? COLORS.gold : COLORS.starlight,
+      alpha
+    );
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -191,6 +207,10 @@ export function drawSky(
   for (const hint of scene.hints) {
     if (hint.level !== 2) continue;
     const pulse = reducedMotion ? 0 : (Math.sin(now / 350) + 1) / 2;
-    ring(hint.starId, withAlpha(COLORS.gold, 0.5 + 0.5 * pulse), (12 + 4 * pulse) * unit);
+    ring(
+      hint.starId,
+      withAlpha(COLORS.gold, 0.5 + 0.5 * pulse),
+      (12 + 4 * pulse) * unit
+    );
   }
 }

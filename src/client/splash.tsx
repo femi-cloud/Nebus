@@ -34,12 +34,17 @@ function login(): void {
   }
 }
 
-function primaryAction(data: SkyResponse | null): { label: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void } {
+function primaryAction(data: SkyResponse | null): {
+  label: string;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
+} {
   if (!data) return { label: 'Start observing', onClick: openGame };
   if (!data.user) return { label: 'Log in to play', onClick: login };
   if (!data.isToday) return { label: 'Play archive sky', onClick: openGame };
-  if (data.rankedRun?.status === 'won') return { label: 'See your result', onClick: openGame };
-  if (data.rankedRun?.status === 'playing') return { label: 'Resume observing', onClick: openGame };
+  if (data.rankedRun?.status === 'won')
+    return { label: 'See your result', onClick: openGame };
+  if (data.rankedRun?.status === 'playing')
+    return { label: 'Resume observing', onClick: openGame };
   return { label: 'Start observing', onClick: openGame };
 }
 
@@ -50,7 +55,7 @@ function Splash() {
     let alive = true;
     api.getSky().then(
       (data) => alive && setState({ status: 'ready', data }),
-      () => alive && setState({ status: 'error' }),
+      () => alive && setState({ status: 'error' })
     );
     return () => {
       alive = false;
@@ -127,6 +132,6 @@ if (root) {
   createRoot(root).render(
     <StrictMode>
       <Splash />
-    </StrictMode>,
+    </StrictMode>
   );
 }

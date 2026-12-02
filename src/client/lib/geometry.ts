@@ -21,7 +21,10 @@ export interface Viewport {
 }
 
 export function computeViewport(width: number, height: number): Viewport {
-  const scale = Math.max(0.01, Math.min(width / SKY_WIDTH, height / SKY_HEIGHT));
+  const scale = Math.max(
+    0.01,
+    Math.min(width / SKY_WIDTH, height / SKY_HEIGHT)
+  );
   return {
     width,
     height,
@@ -39,7 +42,11 @@ export function skyToView(p: Point, vp: Viewport): Point {
  * Nearest star within TOUCH_RADIUS_PX of a CSS px position, or null.
  * The distance is measured in CSS pixels so the touch target stays 44 px wide at any scale.
  */
-export function findStarAt(stars: readonly Star[], pos: Point, vp: Viewport): StarId | null {
+export function findStarAt(
+  stars: readonly Star[],
+  pos: Point,
+  vp: Viewport
+): StarId | null {
   let best: StarId | null = null;
   let bestDist = TOUCH_RADIUS_PX;
   for (const star of stars) {
@@ -59,7 +66,12 @@ export function edgeKey(edge: Edge): string {
 }
 
 /** Quadrant rectangle in sky units. */
-export function quadrantRect(q: Quadrant): { x: number; y: number; w: number; h: number } {
+export function quadrantRect(q: Quadrant): {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+} {
   const w = SKY_WIDTH / 2;
   const h = SKY_HEIGHT / 2;
   return {
@@ -85,13 +97,16 @@ export function normalizeToUnit(points: readonly Point[]): Point[] {
   const size = Math.max(w, h, 1e-6);
   const padX = (1 - w / size) / 2;
   const padY = (1 - h / size) / 2;
-  return points.map((p) => ({ x: (p.x - minX) / size + padX, y: (p.y - minY) / size + padY }));
+  return points.map((p) => ({
+    x: (p.x - minX) / size + padX,
+    y: (p.y - minY) / size + padY,
+  }));
 }
 
 /** Converts edges of star ids into a points + index-pairs figure (for ShapeGlyph). */
 export function figureFromEdges(
   stars: readonly Star[],
-  edges: readonly Edge[],
+  edges: readonly Edge[]
 ): { points: Point[]; edges: Array<[number, number]> } {
   const byId = new Map(stars.map((s) => [s.id, s]));
   const index = new Map<StarId, number>();
