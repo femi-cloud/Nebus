@@ -146,6 +146,24 @@ export interface ResultResponse {
   /** Show the Join invitation (false once the player used Join). */
   showJoin: boolean;
   nextSkyAt: number;
+  /**
+   * Share of today's ranked finishers (player included), in %, per number of misses:
+   * [0, 1, 2, 3 or more]. Null in practice. Optional: absent until the server fills it.
+   */
+  missHistogram?: number[] | null;
+  /**
+   * Teaser of the next daily sky (UTC today + 1), read from the pre-generated sky.
+   * Figure size and difficulty only, never the shape. Null if not generated yet.
+   * Optional: absent until the server fills it.
+   */
+  tomorrow?: SkyTeaser | null;
+}
+
+/** Spoiler-free preview of an upcoming sky. */
+export interface SkyTeaser {
+  /** Number of stars in the figure. */
+  starCount: number;
+  difficulty: Difficulty;
 }
 
 // ---------------------------------------------------------------------------
@@ -244,7 +262,7 @@ export function buildShareText(
   number: number,
   shapeName: string,
   difficulty: Difficulty,
-  stats: ResultStats,
+  stats: ResultStats
 ): string {
   const diff = '★'.repeat(difficulty) + '☆'.repeat(4 - difficulty);
   const misses = `${stats.misses} ${stats.misses === 1 ? 'miss' : 'misses'}`;

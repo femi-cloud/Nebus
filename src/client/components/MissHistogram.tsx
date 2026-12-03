@@ -15,7 +15,10 @@ export function MissHistogram({ buckets, misses }: MissHistogramProps) {
 
   return (
     <section className="w-full" aria-labelledby="miss-histogram-title">
-      <h2 id="miss-histogram-title" className="label-mono mb-2 text-[11px] text-haze">
+      <h2
+        id="miss-histogram-title"
+        className="label-mono mb-2 text-[11px] text-haze"
+      >
         Misses today
       </h2>
       <ul className="flex flex-col gap-1.5">
@@ -38,12 +41,17 @@ export function MissHistogram({ buckets, misses }: MissHistogramProps) {
               >
                 {label}
               </span>
-              <span className="h-4 flex-1 overflow-hidden rounded-full bg-ink" aria-hidden="true">
+              <span
+                className="h-4 flex-1 overflow-hidden rounded-full bg-ink"
+                aria-hidden="true"
+              >
                 <span
                   className={`block h-full rounded-full transition-[width] duration-700 ease-out ${
                     isMine ? 'bg-gold' : 'bg-edge'
                   }`}
-                  style={{ width: `${Math.max((pct / max) * 100, pct > 0 ? 4 : 0)}%` }}
+                  style={{
+                    width: `${Math.max((pct / max) * 100, pct > 0 ? 4 : 0)}%`,
+                  }}
                 />
               </span>
               <span

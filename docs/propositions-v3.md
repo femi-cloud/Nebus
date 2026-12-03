@@ -60,10 +60,10 @@ Priorité basse : à faire au J7 seulement si tout le reste est vert.
 
 | # | Idée | Critère servi | Serveur (Loan) | Client (moi) | Contrat |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Répartition des ratés du jour sur Result ("0 raté : 38 %"), barre du joueur en or | Delightful UX, Reddit-y | Compter les ratés par joueur dans `stats:{date}` ou un hash `missdist:{date}` | Petit histogramme | `ResultResponse.missHistogram?: number[]` (index 0, 1, 2, 3+ ; en %) |
+| 1 | Répartition des ratés du jour sur Result ("0 raté : 38 %"), barre du joueur en or | Delightful UX, Reddit-y | Compter les ratés par joueur dans `stats:{date}` ou un hash `missdist:{date}` | Fait : petit histogramme | Fait : `ResultResponse.missHistogram?: number[] \| null` (index 0, 1, 2, 3+ ; en %) |
 | 2 | Commentaire épinglé chaque jour par l'app : chiffres de la veille (joueurs, temps médian, % sans faute) | Reddit-y, Daily Content | Ajout dans la tâche quotidienne : `submitComment` + `distinguish` / `sticky` (à vérifier) | Rien | Aucun |
 | 3 | Mention "Flawless" dans le partage (0 raté, 0 indice) | Reddit-y | Rien | Rien | Modifier `buildShareText` dans `api.ts` (changement de comportement, à valider à deux) |
-| 4 | Teaser du lendemain sous le compte à rebours : "Tomorrow: a figure of 6 stars, ★★★☆" | Réengagement | `sky:{d+1}` est déjà pré-généré : en lire `starCount` et `difficulty` | Une ligne sur Result | `SkyResponse.tomorrow?: { starCount: number; difficulty: Difficulty }` |
+| 4 | Teaser du lendemain sous le compte à rebours : "Tomorrow: a figure of 6 stars, ★★★☆" | Réengagement | `sky:{d+1}` est déjà pré-généré : en lire `starCount` et `difficulty` | Fait : une ligne sous le compte à rebours de Result | Fait : `ResultResponse.tomorrow?: SkyTeaser \| null` (`{ starCount, difficulty }`) |
 | 5 | Atlas personnel : "7 / 15 constellations charted", grille des formes résolues | Daily Content, rétention | Ajouter un set `user:{userId}:atlas` (shapeIds) | Écran ou section atlas | `UserPublic.atlas?: string[]` + liste légère des formes (id, nom, points), à décider |
 | 6 | Constellations des joueurs + votes (v2 déjà prévue) | Reddit-y (le plus fort) | Gros chantier | Gros chantier | Contrat v2 à écrire |
 

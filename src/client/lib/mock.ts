@@ -489,7 +489,18 @@ function handleResult(
     shared: slotRun.shared,
     showJoin: !db.user.joined,
     nextSkyAt: nextMidnightUtc(),
+    missHistogram: ranked ? mockHistogram(run.misses) : null,
+    tomorrow: { starCount: 6, difficulty: 3 },
   };
+}
+
+/** Fake distribution of 36 other finishers, plus the player, in %. */
+function mockHistogram(misses: number): number[] {
+  const counts = [14, 10, 7, 5];
+  const mine = Math.min(misses, 3);
+  counts[mine] = (counts[mine] ?? 0) + 1;
+  const total = counts.reduce((s, c) => s + c, 0);
+  return counts.map((c) => Math.round((100 * c) / total));
 }
 
 // Entry point -------------------------------------------------------------------

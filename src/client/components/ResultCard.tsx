@@ -1,11 +1,17 @@
 // Result screen: solved figure, stats, rank, streak, share / join / replay.
 
-import { formatDuration, type ResultResponse } from '../../shared/api';
+import {
+  formatDuration,
+  type ResultResponse,
+  type SkyTeaser,
+} from '../../shared/api';
 import type { Star } from '../../shared/types';
 import { useNow } from '../hooks/useNow';
 import { formatCountdown, formatSkyDate } from '../lib/format';
 import { figureFromEdges } from '../lib/geometry';
+import { DifficultyBars } from './DifficultyBars';
 import { ClockIcon, JoinIcon, ReplayIcon, ShareIcon, SparkIcon } from './Icons';
+import { MissHistogram } from './MissHistogram';
 import { ShapeGlyph } from './ShapeGlyph';
 
 interface ResultCardProps {
@@ -29,6 +35,19 @@ function Stat({ label, value }: { label: string; value: string }) {
       </span>
       <span className="label-mono text-[10px] text-haze">{label}</span>
     </div>
+  );
+}
+
+/** Spoiler-free line about tomorrow's sky: figure size and difficulty. */
+function TomorrowTeaser({ teaser }: { teaser: SkyTeaser }) {
+  return (
+    <p className="flex items-center gap-2 text-xs text-haze">
+      <span>
+        Tomorrow: a figure of{' '}
+        <span className="text-starlight">{teaser.starCount} stars</span>
+      </span>
+      <DifficultyBars level={teaser.difficulty} />
+    </p>
   );
 }
 
@@ -98,6 +117,12 @@ export function ResultCard(props: ResultCardProps) {
       {ranked ? (
         <div className="flex w-full flex-col items-center gap-2 rounded-panel border border-edge bg-night px-4 py-3">
           {rank && <p className="text-center text-sm text-starlight">{rank}</p>}
+          {result.missHistogram && (
+            <MissHistogram
+              buckets={result.missHistogram}
+              misses={result.stats.misses}
+            />
+          )}
           <p className="flex items-center gap-2 text-sm text-haze">
             <SparkIcon size={16} className="text-gold" />
             <span>
@@ -170,12 +195,15 @@ export function ResultCard(props: ResultCardProps) {
         </div>
       </div>
 
-      <p className="label-mono mt-auto text-xs text-haze">
-        Next sky in{' '}
-        <span className="text-starlight">
-          {formatCountdown(result.nextSkyAt - (now + props.clockOffset))}
-        </span>
-      </p>
+      <div className="mt-auto flex flex-col items-center gap-2">
+        <p className="label-mono text-xs text-haze">
+          Next sky in{' '}
+          <span className="text-starlight">
+            {formatCountdown(result.nextSkyAt - (now + props.clockOffset))}
+          </span>
+        </p>
+        {result.tomorrow && <TomorrowTeaser teaser={result.tomorrow} />}
+      </div>
     </main>
   );
 }
