@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { context, reddit } from '@devvit/web/server';
+import { context, reddit, redis } from '@devvit/web/server';
 import type { SkyResponse } from '../../shared/api';
 import type { UserPublic } from '../../shared/types';
 import { apiError } from '../core/http';
@@ -36,9 +36,12 @@ api.get('/sky', async (c) => {
   }
 
   const [record, username] = await Promise.all([
-    getSkyForPost(postId),
+    getSkyForPost(redis, postId),
     reddit.getCurrentUsername(),
   ]);
+  if (!record) {
+    return apiError('NO_SKY_FOR_POST', `Post ${postId} has no Nebus sky`);
+  }
   const now = Date.now();
 
   return c.json<SkyResponse>({
