@@ -1,6 +1,6 @@
 """Build the launch shape library for Nebus from d3-celestial constellation lines.
 
-Usage: python3 -I build_shapes.py data/ shapes.json
+Usage: python3 -I build_shapes.py <d3-celestial data dir> src/shared/data/shapes.json
 """
 import json
 import math
@@ -34,7 +34,7 @@ SELECTION = [
      "The Leonid meteor shower seems to come from Leo every November."),
     ("boo", "Bootes", "Bootes", 3, None,
      "Arcturus is the brightest star of the northern celestial hemisphere."),
-    ("tau", "Taurus", "Taurus", 3, None,
+    ("tau", "Taurus", "Taurus", 2, None,
      "The Pleiades and the Hyades, two famous star clusters, both sit in Taurus."),
     ("gem", "Gemini", "Gemini", 3, None,
      "Castor looks like one star but is a system of six stars."),
@@ -59,8 +59,21 @@ OVERRIDES = {
     "sgr": [(88635, 89931), (89931, 90185), (90185, 88635), (89931, 92041), (92041, 93506),
             (93506, 90185), (89931, 90496), (90496, 92041), (92041, 92855), (92855, 93864),
             (93864, 93506)],
+    # Bootes: the kite (Arcturus, Izar, Delta, Nekkar, Seginus), head and leg. Rho and Muphrid
+    # sit too close to Izar and Arcturus for MIN_GAP, and automatic merging loses the kite.
+    "boo": [(69673, 72105), (72105, 74666), (74666, 73555), (73555, 71075), (71075, 69673),
+            (71075, 69732), (69673, 71795)],
+    # Scorpius: claws to Antares, body, curved tail and stinger, thinned for MIN_GAP.
+    "sco": [(78820, 80763), (78265, 80763), (80763, 82396), (82396, 84143), (84143, 86228),
+            (86228, 85927)],
 }
-MIN_GAP = 0.065  # smallest allowed distance between two stars of a figure, in unit-square units
+# Keep in sync with src/server/generator/params.ts.
+MIN_SKY_GAP = 0.09  # smallest distance between two sky stars
+MIN_SCALE, MAX_SCALE = 0.55, 0.80  # figure scale range in the sky
+SKY_MARGIN = 0.05
+# Two stars of a normalized figure must stay MIN_SKY_GAP apart even at the smallest scale.
+MIN_GAP = MIN_SKY_GAP / MIN_SCALE
+MIN_STARS = 4
 
 lines = {f["id"]: f for f in json.load(open(f"{DATA_DIR}/constellations.lines.json"))["features"]}
 catalog = json.load(open(f"{DATA_DIR}/stars.6.json"))["features"]
@@ -116,20 +129,59 @@ def contract(v, edges):
     return edges
 
 
-def simplify(verts, edges, mags, keep_hips, hips):
+def keep_only(verts, edges, mags, keep_hips, hips):
+    """Restrict an asterism to a forced list of stars."""
     alive = set(range(len(verts)))
     if keep_hips:
         for v in sorted(alive, key=lambda i: -mags[i]):
             if hips[v] not in keep_hips:
                 edges = contract(v, edges)
                 alive.discard(v)
-    while len(alive) > MAX_STARS:
-        # Drop the faintest star that is a leaf or a simple pass-through.
-        cands = [v for v in alive if len(neighbors(v, edges)) <= 2]
-        v = max(cands, key=lambda i: mags[i])
-        edges = contract(v, edges)
-        alive.discard(v)
     return sorted(alive), edges
+
+
+def merge(keep, drop, edges):
+    """Fold star `drop` into star `keep`: its segments now start from `keep`."""
+    out = set()
+    for a, b in edges:
+        a, b = (keep if a == drop else a), (keep if b == drop else b)
+        if a != b:
+            out.add((min(a, b), max(a, b)))
+    return out
+
+
+def layout(verts, alive):
+    return dict(zip(alive, normalize(project([verts[v] for v in alive]))))
+
+
+def closest_pair(pos):
+    return min(((a, b, math.dist(pos[a], pos[b])) for a, b in combinations(sorted(pos), 2)),
+               key=lambda t: t[2])
+
+
+def reduce_figure(verts, edges, mags, hips, alive):
+    """Merge stars closer than MIN_GAP (the faintest goes), then trim to MAX_STARS.
+
+    Merging comes first so crowded spots are thinned before detail elsewhere is dropped.
+    Positions are renormalized after every step, because the bounding box can change.
+    """
+    alive, merged = list(alive), []
+    while True:
+        a, b, d = closest_pair(layout(verts, alive))
+        if d < MIN_GAP:
+            keep, drop = (a, b) if mags[a] <= mags[b] else (b, a)
+            edges = merge(keep, drop, edges)
+            alive.remove(drop)
+            merged.append(f"{hips[drop]}->{hips[keep]}")
+        elif len(alive) > MAX_STARS:
+            # Drop the faintest star that is a leaf or a simple pass-through.
+            cands = [v for v in alive if len(neighbors(v, edges)) <= 2]
+            assert cands, "no removable star left"
+            v = max(cands, key=lambda i: mags[i])
+            edges = contract(v, edges)
+            alive.remove(v)
+        else:
+            return sorted(alive), edges, merged
 
 
 def project(points):
@@ -171,24 +223,25 @@ def is_connected(n, edges):
     return len(seen) == n
 
 
-def self_similar(pts, tol=0.03):
-    """True if a non-identity similarity maps the point set onto itself (symmetric shape)."""
-    a0, b0 = complex(*pts[0]), complex(*pts[1])
+def symmetries(pts, tol=0.03):
+    """Non-identity similarities mapping the star set onto itself: 'rot' and/or 'mirror'.
+
+    The verifier also matches mirrored copies, so mirror symmetry matters too.
+    """
+    found = set()
     for i, j in combinations(range(len(pts)), 2):
         for p, q in ((i, j), (j, i)):
-            if (p, q) == (0, 1):
-                continue
             # Map (pts0, pts1) onto (p, q), with or without a mirror.
             for mirror in (False, True):
+                if (p, q) == (0, 1) and not mirror:
+                    continue  # identity
                 src = [complex(x, -y if mirror else y) for x, y in pts]
                 s0, s1 = src[0], src[1]
                 k = (complex(*pts[q]) - complex(*pts[p])) / (s1 - s0)
                 mapped = [complex(*pts[p]) + k * (z - s0) for z in src]
                 if all(min(abs(m - complex(*t)) for t in pts) < tol for m in mapped):
-                    if mirror:
-                        continue  # mirrored copies cannot appear in the sky, only rotations matter
-                    return True
-    return False
+                    found.add("mirror" if mirror else "rot")
+    return "+".join(sorted(found)) or "-"
 
 
 shapes, report = [], []
@@ -205,20 +258,29 @@ for sid, name, const, diff, keep, fact in SELECTION:
         matched = [match_star(v) for v in verts]
         hips = [m[0] for m in matched]
         mags = [m[1] for m in matched]
-        alive, edges = simplify(verts, edges, mags, set(keep) if keep else None, hips)
+        alive, edges = keep_only(verts, edges, mags, set(keep) if keep else None, hips)
+    alive, edges, merged = reduce_figure(verts, edges, mags, hips, alive)
     remap = {old: new for new, old in enumerate(alive)}
     pts = normalize(project([verts[v] for v in alive]))
     new_edges = sorted((min(remap[a], remap[b]), max(remap[a], remap[b])) for a, b in edges)
     stars = [{"x": pts[i][0], "y": pts[i][1], "mag": mags[v], "hip": hips[v]} for i, v in enumerate(alive)]
     min_gap = min(math.dist(pts[a], pts[b]) for a, b in combinations(range(len(pts)), 2))
     assert min_gap >= MIN_GAP, f"{sid}: two stars are too close ({min_gap:.3f})"
+    assert MIN_STARS <= len(stars) <= MAX_STARS, f"{sid}: {len(stars)} stars"
+    assert all(any(i in e for e in new_edges) for i in range(len(stars))), f"{sid}: isolated star"
+    # Radius around the square's center: the figure fits the sky at any rotation if
+    # radius * scale <= 0.5 - SKY_MARGIN.
+    radius = max(math.dist(p, (0.5, 0.5)) for p in pts)
+    max_scale = min(MAX_SCALE, (0.5 - SKY_MARGIN) / radius)
+    assert max_scale >= MIN_SCALE, f"{sid}: too wide to fit even at scale {MIN_SCALE}"
     shapes.append({
         "id": sid, "name": name, "constellation": const, "source": "real",
         "credit": None, "difficulty": diff, "fact": fact,
         "stars": stars, "edges": [list(e) for e in new_edges],
     })
     report.append((sid, len(stars), len(new_edges), is_connected(len(stars), new_edges),
-                   round(min_gap, 3), self_similar(pts)))
+                   round(min_gap, 3), round(radius, 3), round(max_scale, 3), symmetries(pts),
+                   " ".join(merged)))
 
 json.dump({
     "version": 1,
@@ -227,6 +289,8 @@ json.dump({
     "shapes": shapes,
 }, open(OUT, "w"), indent=2)
 
-print("id    stars edges connected min_gap symmetric")
+assert len(shapes) == len(SELECTION)
+print(f"MIN_GAP = {MIN_GAP:.4f}")
+print("id    stars edges connected min_gap radius max_scale symmetry merged (dropped->kept HIP)")
 for r in report:
-    print(f"{r[0]:5} {r[1]:5} {r[2]:5} {str(r[3]):9} {r[4]:7} {r[5]}")
+    print(f"{r[0]:5} {r[1]:5} {r[2]:5} {str(r[3]):9} {r[4]:7} {r[5]:6} {r[6]:9} {r[7]:8} {r[8]}")

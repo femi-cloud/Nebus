@@ -1,6 +1,8 @@
 """Render a contact sheet of every shape in shapes.json for a visual check."""
 import json
+import math
 import sys
+from itertools import combinations
 
 import matplotlib
 matplotlib.use("Agg")
@@ -19,7 +21,10 @@ for ax, s in zip(axes.flat, data):
     ax.set_xlim(-0.05, 1.05)
     ax.set_ylim(1.05, -0.05)
     ax.set_aspect("equal")
-    ax.set_title(f'{s["name"]} ({len(s["stars"])}, d{s["difficulty"]})', color="#EEF0F7", fontsize=10)
+    pts = [(st["x"], st["y"]) for st in s["stars"]]
+    gap = min(math.dist(p, q) for p, q in combinations(pts, 2))
+    ax.set_title(f'{s["name"]} ({len(s["stars"])}, d{s["difficulty"]}, gap {gap:.3f})',
+                 color="#EEF0F7", fontsize=10)
     ax.axis("off")
 plt.tight_layout()
 plt.savefig(sys.argv[2], dpi=90, facecolor="#0A0F24")
