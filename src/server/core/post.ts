@@ -12,7 +12,7 @@ export type SubmitPost = (options: {
 
 export type DailyPost = { date: DateKey; postId: string; created: boolean };
 
-export const postTitle = (number: number): string => `Nebus · Sky #${number}`;
+export const postTitle = (number: number): string => `Nebus #${number}`;
 
 /**
  * The post of a day: created once, then reused (idempotent). Generates the sky first

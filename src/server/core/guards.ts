@@ -1,8 +1,12 @@
 // Runtime checks for JSON read back from Redis: typed values without casts.
+import type { SegmentResponse } from '../../shared/api.ts';
 import type {
   Difficulty,
   Edge,
+  HintReveal,
+  PlayMode,
   Point,
+  RunState,
   ShapeCredit,
   ShapePreview,
   SkyPublic,
@@ -12,7 +16,7 @@ import type {
 
 type Guard<T> = (value: unknown) => value is T;
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const isNumber = (v: unknown): v is number =>
@@ -72,6 +76,43 @@ export const isSkyPublic = (v: unknown): v is SkyPublic =>
 
 export const isEdgeList = arrayOf(isEdge);
 export const isStarIdList = arrayOf(isStarId);
+
+export const isPlayMode = (v: unknown): v is PlayMode =>
+  v === 'ranked' || v === 'practice';
+
+const isQuadrant = (v: unknown): boolean =>
+  v === 'top-left' ||
+  v === 'top-right' ||
+  v === 'bottom-left' ||
+  v === 'bottom-right';
+
+const isHintReveal = (v: unknown): v is HintReveal =>
+  isRecord(v) &&
+  ((v.level === 1 && isQuadrant(v.quadrant)) ||
+    (v.level === 2 && isStarId(v.starId)));
+
+const isTimestamp = (v: unknown): v is number | null =>
+  v === null || isNumber(v);
+
+export const isRunState = (v: unknown): v is RunState =>
+  isRecord(v) &&
+  isPlayMode(v.mode) &&
+  (v.status === 'not_started' ||
+    v.status === 'playing' ||
+    v.status === 'won') &&
+  arrayOf(isEdge)(v.foundEdges) &&
+  isNumber(v.totalEdges) &&
+  isNumber(v.misses) &&
+  arrayOf(isHintReveal)(v.hints) &&
+  isTimestamp(v.startedAt) &&
+  isTimestamp(v.finishedAt) &&
+  isNumber(v.lastSeq);
+
+export const isSegmentResponse = (v: unknown): v is SegmentResponse =>
+  isRecord(v) &&
+  (v.result === 'valid' || v.result === 'duplicate' || v.result === 'miss') &&
+  isEdge(v.edge) &&
+  isRunState(v.run);
 
 /** Parses JSON and checks it; throws with the field name when the data is not what we stored. */
 export const parseAs = <T>(

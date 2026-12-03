@@ -31,6 +31,14 @@ export const KEYS = {
   shapesUsed: 'shapes:used',
   /** Short-lived lock, so two callers never generate or post the same day twice. */
   lock: (name: string) => `lock:${name}`,
+  /** Hash: the ranked run of a day (field `state`) and its answers (fields `seq:{n}`). */
+  ranked: (date: string, userId: string) => `run:${date}:${userId}`,
+  /** Hash: the current practice run on the sky of a day, same fields as `ranked`. */
+  practice: (date: string, userId: string) => `practice:${date}:${userId}`,
+  /** Hash: player profile (streak, tutorial, join). */
+  user: (userId: string) => `user:${userId}`,
+  /** Sorted set: ranked finishers of a day, member userId, score compositeScore. */
+  stats: (date: string) => `stats:${date}`,
 };
 
 /**
@@ -56,4 +64,28 @@ export const withLock = async <T>(
   } finally {
     await store.del(key);
   }
+};
+
+/**
+ * Like withLock, but waits for the lock instead of giving up (one player's requests
+ * on one run are short). Throws when still busy after `tries`, which the API turns
+ * into a 500: the client retries, and `seq` makes the retry safe.
+ */
+export const withLockWait = async <T>(
+  store: Store,
+  name: string,
+  work: () => Promise<T>,
+  { tries = 40, delayMs = 50, ttlMs = 10_000 } = {}
+): Promise<T> => {
+  for (let i = 0; i < tries; i++) {
+    const done = await withLock(
+      store,
+      name,
+      async () => ({ value: await work() }),
+      ttlMs
+    );
+    if (done) return done.value;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  throw new Error(`Lock ${name} is still busy`);
 };
