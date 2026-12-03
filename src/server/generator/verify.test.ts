@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import library from '../../shared/data/shapes.json' with { type: 'json' };
 import { MIN_STAR_DISTANCE, SKY_HEIGHT, SKY_WIDTH } from './params.ts';
 import { createRng } from './rng.ts';
+import { getShape } from './shapes.ts';
 import {
   countFull,
+  findFullOccurrences,
   findOccurrences,
   fullOccurrences,
   isUnique,
@@ -16,17 +17,7 @@ import {
 
 /* Helpers ---------------------------------------------------------------- */
 
-const figureOf = (id: string): Figure => {
-  const shape = library.shapes.find((s) => s.id === id);
-  if (!shape) throw new Error(`no shape ${id}`);
-  return {
-    points: shape.stars.map(({ x, y }) => ({ x, y })),
-    edges: shape.edges.map(([a, b]) => {
-      if (a === undefined || b === undefined) throw new Error('bad edge');
-      return [a, b] as const;
-    }),
-  };
-};
+const figureOf = (id: string): Figure => getShape(id);
 
 type Placement = {
   cx: number;
@@ -314,11 +305,37 @@ void test('performance: 54 stars and a 10-star figure', (t) => {
     6
   );
   assert.equal(stars.length, 54);
-  const start = performance.now();
-  const runs = 10;
-  for (let i = 0; i < runs; i++) assert.ok(isUnique(stars, gem));
-  const ms = (performance.now() - start) / runs;
+  const time = (run: () => void) => {
+    const start = performance.now();
+    for (let i = 0; i < 10; i++) run();
+    return ((performance.now() - start) / 10).toFixed(1);
+  };
+  const all = time(() => findOccurrences(stars, gem));
+  const fast = time(() => assert.ok(isUnique(stars, gem)));
   t.diagnostic(
-    `findOccurrences on 54 stars / 10-star figure: ${ms.toFixed(1)} ms per call`
+    `54 stars / 10-star figure: findOccurrences ${all} ms, isUnique ${fast} ms`
   );
+});
+
+void test('findFullOccurrences finds the same complete copies as findOccurrences', () => {
+  const cases: { id: string; extra: (figure: Figure) => SkyPoint[] }[] = [
+    { id: 'cas', extra: (f) => place(f, BOTTOM, 20) },
+    { id: 'cas', extra: (f) => place(f, { ...BOTTOM, mirrored: true }, 20) },
+    { id: 'cru', extra: () => [] },
+    { id: 'sco', extra: (f) => place(f, BOTTOM, 20, [0, 1, 2, 3]) },
+  ];
+  for (const [n, { id, extra }] of cases.entries()) {
+    const figure = figureOf(id);
+    const stars = withDecoys(
+      [...place(figure, { ...TOP, size: 200 }, 0), ...extra(figure)],
+      40,
+      100 + n
+    );
+    const key = (list: Occurrence[]) =>
+      list.map((o) => o.starIds.join(',')).sort();
+    assert.deepEqual(
+      key(findFullOccurrences(stars, figure)),
+      key(fullOccurrences(findOccurrences(stars, figure)))
+    );
+  }
 });

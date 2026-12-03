@@ -126,16 +126,41 @@ export const findOccurrences = (
   figure: Figure,
   options: VerifyOptions = {}
 ): Occurrence[] => {
-  const tolerance = options.tolerance ?? VERIFY_TOLERANCE;
+  const k = figure.points.length;
   const minCoverage = options.minCoverage ?? NEAR_MATCH_COVERAGE;
+  const minStars = options.minStars ?? NEAR_MATCH_MIN_STARS;
+  const needed = Math.min(k, Math.max(Math.ceil(minCoverage * k), minStars));
+  // A partial copy may miss any star, so every segment is tried as a base.
+  return search(stars, figure, options, needed, figure.edges);
+};
+
+/**
+ * Only the complete occurrences, much faster than findOccurrences: a candidate is
+ * dropped at its first missing star. Every segment is still tried as a base, because
+ * with a position tolerance a borderline copy can match from one base and not from
+ * another; this keeps the result identical to fullOccurrences(findOccurrences(...)).
+ */
+export const findFullOccurrences = (
+  stars: readonly SkyPoint[],
+  figure: Figure,
+  options: VerifyOptions = {}
+): Occurrence[] =>
+  search(stars, figure, options, figure.points.length, figure.edges);
+
+const search = (
+  stars: readonly SkyPoint[],
+  figure: Figure,
+  options: VerifyOptions,
+  needed: number,
+  bases: Figure['edges']
+): Occurrence[] => {
+  const tolerance = options.tolerance ?? VERIFY_TOLERANCE;
   const gap = figureMinGap(figure.points);
   const minSize =
     options.minSize ??
     (gap > 0 ? Math.max(0, MIN_STAR_DISTANCE - 2 * tolerance) / gap : 0);
 
   const k = figure.points.length;
-  const minStars = options.minStars ?? NEAR_MATCH_MIN_STARS;
-  const needed = Math.min(k, Math.max(Math.ceil(minCoverage * k), minStars));
   const grid = buildGrid(stars, tolerance);
   const found = new Map<string, Occurrence>();
 
@@ -146,7 +171,7 @@ export const findOccurrences = (
       y: mirrored ? -p.y : p.y,
     }));
 
-    for (const [i, j] of figure.edges) {
+    for (const [i, j] of bases) {
       const pi = pts[i];
       const pj = pts[j];
       if (!pi || !pj)
@@ -252,4 +277,4 @@ export const isUnique = (
   stars: readonly SkyPoint[],
   figure: Figure,
   options: VerifyOptions = {}
-): boolean => countFull(findOccurrences(stars, figure, options)) === 1;
+): boolean => findFullOccurrences(stars, figure, options).length === 1;

@@ -5,7 +5,8 @@ import { createPost } from '../core/post';
 
 export const menu = new Hono();
 
-menu.post('/post-create', async (c) => {
+// INTERNAL.createPostMenu in src/shared/api.ts: /internal/menu/create-post
+menu.post('/create-post', async (c) => {
   try {
     const post = await createPost();
 

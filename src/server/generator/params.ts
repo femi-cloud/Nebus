@@ -24,6 +24,23 @@ export const LEVELS: Record<Difficulty, LevelParams> = {
   4: { stars: 54, nearMatches: 3 },
 };
 
+/**
+ * Margin between a decoy and the sky border, in sky units. SKY_MARGIN (24) applies to
+ * the figure only. With 24 for decoys too, random filling cannot reach 54 stars at
+ * MIN_STAR_DISTANCE (measured: 0/30 skies by dart throwing, 11/30 with tight Bridson);
+ * with 12 every measured sky reaches 57 or more.
+ */
+export const DECOY_MARGIN = 12;
+
+/** A shape is not reused within this many days. */
+export const SHAPE_COOLDOWN_DAYS = 14;
+
+/** Decoy moves allowed to remove an extra copy of the figure, per seed. */
+export const MAX_REPAIRS = 50;
+
+/** Derived seeds tried (date + salt + n) before giving up. */
+export const MAX_SEED_TRIES = 20;
+
 /** Share of stars that twinkle, figure and decoys alike. */
 export const TWINKLE_RATE = 0.25;
 

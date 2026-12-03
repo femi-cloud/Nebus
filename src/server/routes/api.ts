@@ -1,55 +1,54 @@
 import { Hono } from 'hono';
 import { context, reddit } from '@devvit/web/server';
-import type { ApiError, SkyResponse } from '../../shared/api';
-import type { RunState } from '../../shared/types';
+import type { SkyResponse } from '../../shared/api';
+import type { UserPublic } from '../../shared/types';
+import { apiError } from '../core/http';
 import { getSkyForPost } from '../core/sky';
+import { nextUtcMidnight, utcDay } from '../core/time';
 
 export const api = new Hono();
 
+// Any uncaught error becomes an ApiError INTERNAL (500), never a bare Hono error.
+api.onError((error) => {
+  console.error('API error:', error);
+  return apiError('INTERNAL', 'Unexpected server error');
+});
+
+/** Default profile until user:{userId} is stored in Redis (phase 5). */
+const newUser = (username: string): UserPublic => ({
+  username,
+  streak: 0,
+  bestStreak: 0,
+  totalSolved: 0,
+  lastSolvedDate: null,
+  seenTutorial: false,
+  joined: false,
+});
+
+// GET /api/sky: sky of the current post + player state. Works logged out (user: null).
 api.get('/sky', async (c) => {
   const { postId } = context;
   if (!postId) {
-    return c.json<ApiError>(
-      {
-        type: 'error',
-        code: 'NO_SKY',
-        message: 'postId is missing from the Devvit context',
-      },
-      400
+    return apiError(
+      'NO_SKY_FOR_POST',
+      'postId is missing from the Devvit context'
     );
   }
 
-  try {
-    const [record, username] = await Promise.all([
-      getSkyForPost(postId),
-      reddit.getCurrentUsername(),
-    ]);
-    const loggedIn = Boolean(username);
+  const [record, username] = await Promise.all([
+    getSkyForPost(postId),
+    reddit.getCurrentUsername(),
+  ]);
+  const now = Date.now();
 
-    const run: RunState = {
-      mode: loggedIn ? 'ranked' : 'free',
-      status: 'new',
-      found: [],
-      edgeCount: record.solution.length,
-      misses: 0,
-      hints: [],
-      elapsedMs: null,
-      lastSeq: 0,
-    };
-
-    return c.json<SkyResponse>({
-      type: 'sky',
-      sky: record.sky,
-      run,
-      streak: 0,
-      showTutorial: true,
-      loggedIn,
-    });
-  } catch (error) {
-    console.error(`GET /api/sky failed for post ${postId}:`, error);
-    return c.json<ApiError>(
-      { type: 'error', code: 'INTERNAL', message: 'Could not load the sky' },
-      500
-    );
-  }
+  return c.json<SkyResponse>({
+    sky: record.sky,
+    isToday: record.sky.date === utcDay(now),
+    // Runs come with POST /api/start (phase 4).
+    rankedRun: null,
+    practiceRun: null,
+    user: username ? newUser(username) : null,
+    nextSkyAt: nextUtcMidnight(now),
+    serverNow: now,
+  });
 });

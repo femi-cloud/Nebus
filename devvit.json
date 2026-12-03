@@ -24,9 +24,17 @@
         "description": "nebus-sky",
         "location": "subreddit",
         "forUserType": "moderator",
-        "endpoint": "/internal/menu/post-create"
+        "endpoint": "/internal/menu/create-post"
       }
     ]
+  },
+  "permissions": {
+    "redis": true,
+    "reddit": {
+      "enable": true,
+      "scope": "user",
+      "asUser": ["SUBMIT_COMMENT", "SUBSCRIBE_TO_SUBREDDIT"]
+    }
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
