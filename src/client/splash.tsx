@@ -127,13 +127,13 @@ function Splash() {
         ) : state.status === 'error' ? (
           <p
             role="alert"
-            className="flex h-[106px] items-center justify-center rounded-panel border border-edge bg-night px-4 text-center text-sm text-haze"
+            className="flex h-26.5 items-center justify-center rounded-panel border border-edge bg-night px-4 text-center text-sm text-haze"
           >
             {state.message}
           </p>
         ) : (
           <div
-            className="h-[106px] animate-pulse rounded-panel border border-edge bg-night"
+            className="h-26.5 animate-pulse rounded-panel border border-edge bg-night"
             aria-hidden="true"
           />
         )}
