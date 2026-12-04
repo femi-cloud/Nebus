@@ -64,7 +64,8 @@ const isShapePreview = (v: unknown): v is ShapePreview =>
   arrayOf(isPoint)(v.points) &&
   arrayOf(isPair)(v.edges) &&
   (v.orientation === 'sky' || v.orientation === 'canonical') &&
-  isCredit(v.credit);
+  isCredit(v.credit) &&
+  (v.span === undefined || isNumber(v.span));
 
 export const isSkyPublic = (v: unknown): v is SkyPublic =>
   isRecord(v) &&
@@ -112,7 +113,8 @@ export const isSegmentResponse = (v: unknown): v is SegmentResponse =>
   isRecord(v) &&
   (v.result === 'valid' || v.result === 'duplicate' || v.result === 'miss') &&
   isEdge(v.edge) &&
-  isRunState(v.run);
+  isRunState(v.run) &&
+  (v.nearMiss === undefined || typeof v.nearMiss === 'boolean');
 
 /** Parses JSON and checks it; throws with the field name when the data is not what we stored. */
 export const parseAs = <T>(

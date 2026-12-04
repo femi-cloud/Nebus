@@ -172,6 +172,41 @@ export const ensureSky = async (
   throw new Error(`Timed out waiting for sky:${date}`);
 };
 
+export type Regenerated =
+  { ok: true; record: SkyRecord } | { ok: false; reason: 'HAS_POST' | 'BUSY' };
+
+/**
+ * Moderator tool: drops the sky of `date` and generates it again with the current
+ * settings, only while it has no post (a posted sky is never touched). Its shape is
+ * removed from shapes:used first, so the cooldown sees the new pick only.
+ */
+export const regenerateSky = async (
+  store: Store,
+  date: DateKey
+): Promise<Regenerated> => {
+  const done = await withLock(
+    store,
+    `sky:${date}`,
+    async (): Promise<Regenerated> => {
+      if (await store.hGet(KEYS.sky(date), 'postId')) {
+        return { ok: false, reason: 'HAS_POST' };
+      }
+      const shapeId = await store.hGet(KEYS.sky(date), 'shapeId');
+      if (shapeId) {
+        const usedOn = Date.parse(`${date}T00:00:00Z`);
+        const used = await store.zRange(KEYS.shapesUsed, 0, -1);
+        // Only if this day is its last use (else the entry belongs to another day).
+        if (used.some((m) => m.member === shapeId && m.score === usedOn)) {
+          await store.zRem(KEYS.shapesUsed, [shapeId]);
+        }
+      }
+      await store.del(KEYS.sky(date));
+      return { ok: true, record: await generateAndStore(store, date) };
+    }
+  );
+  return done ?? { ok: false, reason: 'BUSY' };
+};
+
 /** The sky shown by a post, or null if the post is not a Nebus daily post. */
 export const getSkyForPost = async (
   store: Store,

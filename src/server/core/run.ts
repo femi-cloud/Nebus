@@ -134,6 +134,7 @@ const edgeKey = (edge: Edge): string => `${edge[0]}-${edge[1]}`;
 /**
  * Pure step of POST /api/segment, for a seq that was never processed.
  * Classifies the pair and returns the answer, whose `run` is the new state.
+ * A miss also tells whether one of its stars belongs to the figure (nearMiss).
  */
 export const nextSegment = (
   run: RunState,
@@ -177,7 +178,12 @@ export const nextSegment = (
     finishedAt: won ? now : null,
     lastSeq: seq,
   };
-  return { ok: true, value: { result, edge, run: next } };
+  if (result !== 'miss')
+    return { ok: true, value: { result, edge, run: next } };
+  // A miss touching the figure: says so, never which star (stored with the seq answer).
+  const figure = new Set(record.figureStarIds);
+  const nearMiss = figure.has(a) || figure.has(b);
+  return { ok: true, value: { result, edge, run: next, nearMiss } };
 };
 
 /**

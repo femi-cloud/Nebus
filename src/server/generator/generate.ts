@@ -25,6 +25,7 @@ import {
   DECOY_MARGIN,
   LEVELS,
   SKY_ORIENTED_MAX_LEVEL,
+  SPAN_MAX_LEVEL,
   MAX_REPAIRS,
   MAX_SEED_TRIES,
   MIN_STAR_DISTANCE,
@@ -481,6 +482,14 @@ const attempt = (
   const localDensity = Math.round((around / k) * 100) / 100;
 
   const skyOriented = level <= SKY_ORIENTED_MAX_LEVEL;
+  const xs = figure.points.map((p) => p.x);
+  const ys = figure.points.map((p) => p.y);
+  const span = round1(
+    Math.max(
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys)
+    )
+  );
   const preview: ShapePreview = {
     id: shape.id,
     name: shape.name,
@@ -492,6 +501,7 @@ const attempt = (
     edges: shape.edges,
     orientation: skyOriented ? 'sky' : 'canonical',
     credit: shape.credit,
+    ...(level <= SPAN_MAX_LEVEL ? { span } : {}),
   };
 
   return {

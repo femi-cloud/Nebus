@@ -20,6 +20,7 @@ export type Store = {
   /** 0-based ascending rank, undefined if the member is absent. */
   zRank(key: string, member: string): Promise<number | undefined>;
   zCard(key: string): Promise<number>;
+  zRem(key: string, members: string[]): Promise<number>;
 };
 
 /** Redis keys (see the spec, "Données et endpoints"). */

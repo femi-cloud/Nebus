@@ -15,6 +15,7 @@ import {
   SKY_HEIGHT,
   SKY_MARGIN,
   SKY_ORIENTED_MAX_LEVEL,
+  SPAN_MAX_LEVEL,
   SKY_WIDTH,
 } from './params.ts';
 import { getShape, SHAPES, type ShapeDef } from './shapes.ts';
@@ -110,6 +111,27 @@ void test('30 consecutive days: star count, bounds and spacing', () => {
       }
     }
   }
+});
+
+void test('span: bounding box side of the figure in the sky, levels 1 to 3 only', () => {
+  const seen = new Set<number>();
+  for (const { date, level, sky } of days) {
+    seen.add(level);
+    if (level > SPAN_MAX_LEVEL) {
+      assert.equal(sky.preview.span, undefined, date);
+      assert.equal('span' in sky.preview, false, date);
+      continue;
+    }
+    const stars = figureStars(sky);
+    const xs = stars.map((s) => s.x);
+    const ys = stars.map((s) => s.y);
+    const side = Math.max(
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys)
+    );
+    assert.ok(Math.abs((sky.preview.span ?? -1) - side) <= 0.1, date);
+  }
+  assert.deepEqual([...seen].sort(), [1, 2, 3, 4]);
 });
 
 void test('no border band holds decoys only (invariant 1)', () => {

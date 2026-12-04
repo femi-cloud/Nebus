@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context, redis } from '@devvit/web/server';
-import { publishDaily } from '../core/post';
+import { nextDay, publishDaily } from '../core/post';
+import { regenerateSky } from '../core/sky';
+import { utcDay } from '../core/time';
 import { submitPost } from './reddit';
 
 export const menu = new Hono();
@@ -23,5 +25,26 @@ menu.post('/create-post', async (c) => {
   } catch (error) {
     console.error('create-post menu failed:', error);
     return c.json<UiResponse>({ showToast: "Could not post today's sky" }, 400);
+  }
+});
+
+// Regenerates tomorrow's (UTC) sky with the current settings, if it has no post yet.
+// Today's sky is never touched. The toast never names the shape (moderators play too).
+menu.post('/regenerate-tomorrow', async (c) => {
+  const date = nextDay(utcDay(Date.now()));
+  try {
+    const outcome = await regenerateSky(redis, date);
+    const showToast = outcome.ok
+      ? `Sky of ${date} regenerated: ${outcome.record.sky.stars.length} stars, level ${outcome.record.level}`
+      : outcome.reason === 'HAS_POST'
+        ? `The sky of ${date} is already posted: nothing changed`
+        : `The sky of ${date} is being generated: try again in a minute`;
+    return c.json<UiResponse>({ showToast }, 200);
+  } catch (error) {
+    console.error('regenerate-tomorrow menu failed:', error);
+    return c.json<UiResponse>(
+      { showToast: `Could not regenerate the sky of ${date}` },
+      400
+    );
   }
 });

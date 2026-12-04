@@ -10,6 +10,7 @@ import {
   ensureSky,
   getSkyForPost,
   readSky,
+  regenerateSky,
   skyNumber,
 } from './sky.ts';
 import { fakeStore, fakeSubmit } from './fakes.ts';
@@ -144,4 +145,43 @@ void test('withLock: a lock held by someone else is not taken', async () => {
   strings.delete(KEYS.lock('x'));
   assert.equal(await withLock(store, 'x', async () => 'ran'), 'ran');
   assert.equal(strings.has(KEYS.lock('x')), false);
+});
+
+void test('regenerateSky: tomorrow without a post only, shapes:used follows, today untouched', async () => {
+  const { store, hashes, zsets } = fakeStore();
+  const { submit } = fakeSubmit();
+  await publishDaily(store, submit, Date.parse(`${DAY}T00:00:05Z`));
+  const today = await readSky(store, DAY);
+  const tomorrow = nextDay(DAY);
+  const usedOn = Date.parse(`${tomorrow}T00:00:00Z`);
+
+  // Pretend tomorrow was generated with old settings and an old shape.
+  hashes.get(KEYS.sky(tomorrow))?.set('shapeId', 'old-shape');
+  hashes.get(KEYS.sky(tomorrow))?.set('stale', '1');
+  await store.zAdd(KEYS.shapesUsed, { member: 'old-shape', score: usedOn });
+
+  const made = await regenerateSky(store, tomorrow);
+  assert.ok(made.ok);
+  assert.equal(made.record.postId, null);
+  assert.equal(hashes.get(KEYS.sky(tomorrow))?.has('stale'), false);
+  assert.deepEqual(await readSky(store, tomorrow), made.record);
+  const used = zsets.get(KEYS.shapesUsed);
+  assert.equal(used?.has('old-shape'), false);
+  assert.equal(used?.get(made.record.shapeId), usedOn);
+  // Today's sky, post and shape are untouched.
+  assert.deepEqual(await readSky(store, DAY), today);
+  assert.equal(used?.get(today?.shapeId ?? ''), Date.parse(`${DAY}T00:00:00Z`));
+
+  // A posted sky is refused and stays as it is.
+  const posted = await regenerateSky(store, DAY);
+  assert.deepEqual(posted, { ok: false, reason: 'HAS_POST' });
+  assert.deepEqual(await readSky(store, DAY), today);
+
+  // Someone else generating that day: refused, nothing changes.
+  await store.set(KEYS.lock(`sky:${tomorrow}`), 'someone-else');
+  assert.deepEqual(await regenerateSky(store, tomorrow), {
+    ok: false,
+    reason: 'BUSY',
+  });
+  assert.deepEqual(await readSky(store, tomorrow), made.record);
 });

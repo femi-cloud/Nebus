@@ -7,7 +7,13 @@ import { nextDay } from './post.ts';
 import { getResult } from './result.ts';
 import { playSegment, startRun, type Player } from './run.ts';
 import { ensureSky, type SkyRecord } from './sky.ts';
-import { dayRank, histogramOf } from './stats.ts';
+import {
+  dayPulse,
+  dayRank,
+  histogramOf,
+  medianOf,
+  timeOfScore,
+} from './stats.ts';
 import { KEYS } from './store.ts';
 import { readUser } from './user.ts';
 
@@ -131,4 +137,36 @@ void test('streak: two ranked wins on consecutive days, shown as 0 after a gap',
   );
   const later = await readUser(store, 't2_alice', 'alice', '2026-12-13');
   assert.deepEqual([later.streak, later.bestStreak], [0, 2]);
+});
+
+void test('today: players and median time read back from stats:{date}', async () => {
+  const at = (timeMs: number, misses: number, hints: number) =>
+    compositeScore({ timeMs, misses, hints });
+  assert.equal(timeOfScore(at(161_000, 2, 1)), 161_000);
+  assert.equal(medianOf([]), null);
+  assert.equal(medianOf([30, 10, 20]), 20);
+  assert.equal(medianOf([40, 10, 30, 20]), 25);
+
+  const { store } = fakeStore();
+  assert.deepEqual(await dayPulse(store, DAY), { players: 0, medianMs: null });
+  await store.zAdd(
+    KEYS.stats(DAY),
+    { member: 'a', score: at(60_000, 0, 0) },
+    { member: 'b', score: at(120_000, 3, 2) },
+    { member: 'c', score: at(90_000, 1, 0) }
+  );
+  assert.deepEqual(await dayPulse(store, DAY), {
+    players: 3,
+    medianMs: 90_000,
+  });
+  await store.zAdd(KEYS.stats(DAY), { member: 'd', score: at(100_000, 0, 1) });
+  assert.deepEqual(await dayPulse(store, DAY), {
+    players: 4,
+    medianMs: 95_000,
+  });
+  // Another day has its own numbers.
+  assert.deepEqual(await dayPulse(store, '2026-12-11'), {
+    players: 0,
+    medianMs: null,
+  });
 });

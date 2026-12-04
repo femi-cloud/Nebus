@@ -27,6 +27,9 @@ export const LEVELS: Record<Difficulty, LevelParams> = {
 /** The preview is drawn with the sky's rotation up to this level, canonical above. */
 export const SKY_ORIENTED_MAX_LEVEL: Difficulty = 3;
 
+/** ShapePreview.span (true-scale figure) is sent up to this level, absent above. */
+export const SPAN_MAX_LEVEL: Difficulty = 3;
+
 /**
  * Margin between a decoy and the sky border, in sky units. Same as SKY_MARGIN on
  * purpose: with a smaller one, any star near the border would be a sure decoy

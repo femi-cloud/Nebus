@@ -23,6 +23,7 @@ import {
 } from '../core/run';
 import { joinSubreddit, shareResult } from '../core/share';
 import { getSkyForPost, type SkyRecord } from '../core/sky';
+import { dayPulse } from '../core/stats';
 import { nextUtcMidnight, utcDay } from '../core/time';
 import { readUser } from '../core/user';
 
@@ -91,10 +92,11 @@ api.get('/sky', async (c) => {
     userId ? { record, userId, mode } : null;
   const ranked = player('ranked');
   const practice = player('practice');
-  const [rankedRun, practiceRun, user] = await Promise.all([
+  const [rankedRun, practiceRun, user, today] = await Promise.all([
     ranked ? readRun(redis, ranked) : null,
     practice ? readRun(redis, practice) : null,
     userId && username ? readUser(redis, userId, username, utcDay(now)) : null,
+    dayPulse(redis, utcDay(now)),
   ]);
 
   return c.json<SkyResponse>({
@@ -105,6 +107,7 @@ api.get('/sky', async (c) => {
     user,
     nextSkyAt: nextUtcMidnight(now),
     serverNow: now,
+    today,
   });
 });
 

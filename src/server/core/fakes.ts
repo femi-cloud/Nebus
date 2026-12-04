@@ -65,6 +65,10 @@ export const fakeStore = () => {
       ).length;
     },
     zCard: async (key) => zsets.get(key)?.size ?? 0,
+    zRem: async (key, members) => {
+      const zset = zsets.get(key);
+      return members.filter((member) => zset?.delete(member)).length;
+    },
   };
   return { store, strings, hashes, zsets, calls };
 };

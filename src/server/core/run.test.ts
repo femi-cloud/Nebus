@@ -195,3 +195,49 @@ void test("practice on today's sky opens only after the ranked win", async () =>
   const bob = await startRun(store, player('practice', 't2_bob'), true, T0);
   assert.equal(bob.ok ? null : bob.error, 'NOT_FINISHED');
 });
+
+void test('nearMiss: a miss touching the figure says so, stored with the seq answer', async () => {
+  const { store, record, player } = await setup();
+  const ranked = player('ranked');
+  await startRun(store, ranked, true, T0);
+  const figure = new Set(record.figureStarIds);
+  const solution = new Set(record.solution.map(([a, b]) => `${a}-${b}`));
+  const ids = record.sky.stars.map((star) => star.id);
+  const decoys = ids.filter((id) => !figure.has(id));
+  const [f0 = 0] = record.figureStarIds;
+  const [d0 = 0, d1 = 0] = decoys;
+  // Two figure stars that are not a segment of the figure.
+  const pair = record.figureStarIds
+    .flatMap((a) => record.figureStarIds.map((b) => toEdge(a, b)))
+    .find(([a, b]) => a !== b && !solution.has(`${a}-${b}`));
+
+  const near = await playSegment(store, ranked, 1, d0, f0, T0 + 1000);
+  assert.ok(near.ok);
+  assert.deepEqual([near.value.result, near.value.nearMiss], ['miss', true]);
+  const far = await playSegment(store, ranked, 2, d0, d1, T0 + 2000);
+  assert.ok(far.ok);
+  assert.deepEqual([far.value.result, far.value.nearMiss], ['miss', false]);
+  if (pair) {
+    const inside = await playSegment(
+      store,
+      ranked,
+      3,
+      pair[0],
+      pair[1],
+      T0 + 3000
+    );
+    assert.equal(inside.ok && inside.value.nearMiss, true);
+  }
+  // Retried: same answer, nearMiss included.
+  assert.deepEqual(
+    await playSegment(store, ranked, 1, d0, d1, T0 + 9000),
+    near
+  );
+
+  const [x = 0, y = 0] = record.solution[0] ?? [];
+  const seq = pair ? 4 : 3;
+  const valid = await playSegment(store, ranked, seq, x, y, T0 + 4000);
+  assert.ok(valid.ok);
+  assert.equal(valid.value.result, 'valid');
+  assert.equal('nearMiss' in valid.value, false);
+});

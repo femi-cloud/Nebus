@@ -25,6 +25,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/create-post"
+      },
+      {
+        "label": "Regenerate tomorrow's sky",
+        "description": "New sky for tomorrow (UTC) with the current settings, if not posted yet",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/regenerate-tomorrow"
       }
     ]
   },
