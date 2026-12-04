@@ -39,6 +39,8 @@ interface ResultCardProps {
   joinBlocked: boolean;
   /** Short feedback of the last action (share or join failure), null if none. */
   notice: string | null;
+  /** Demo post: Share is shown (it posts nothing), and the standings show if the server sends them. */
+  demo: boolean;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -115,6 +117,8 @@ export function ResultCard(props: ResultCardProps) {
   const now = useNow(1000);
   const figure = figureFromEdges(stars, result.solution);
   const ranked = result.mode === 'ranked';
+  // Standings (rank, histogram, streak): ranked runs, or a demo post whose server sends them.
+  const standings = ranked || (props.demo && result.rank !== null);
   const credit = creditLine(result);
   const rank = rankLine(result);
   const sub = subredditName();
@@ -125,7 +129,13 @@ export function ResultCard(props: ResultCardProps) {
     <main className="mx-auto flex min-h-full w-full max-w-md flex-col items-center gap-5 px-4 py-6 animate-fade-in">
       <p className="label text-[13px] text-haze">
         Nebus #{result.number} · {formatSkyDate(result.date)}
-        {ranked ? '' : props.blitz ? ' · Blitz cleared' : ' · Practice'}
+        {ranked
+          ? ''
+          : props.demo
+            ? ' · Demo'
+            : props.blitz
+              ? ' · Blitz cleared'
+              : ' · Practice'}
       </p>
 
       <div className="flex flex-col items-center gap-3">
@@ -156,7 +166,11 @@ export function ResultCard(props: ResultCardProps) {
               {result.fact}
             </p>
           )}
-          {result.observe && <ObserveBlock observe={result.observe} />}
+          {result.observe && (
+            <div data-tour="observe" className="w-full">
+              <ObserveBlock observe={result.observe} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -172,8 +186,11 @@ export function ResultCard(props: ResultCardProps) {
         />
       </div>
 
-      {ranked ? (
-        <div className="flex w-full flex-col items-center gap-2 rounded-panel border border-edge bg-night px-4 py-3">
+      {standings ? (
+        <div
+          data-tour="standing"
+          className="flex w-full flex-col items-center gap-2 rounded-panel border border-edge bg-night px-4 py-3"
+        >
           {rank && <p className="text-center text-sm text-starlight">{rank}</p>}
           {result.missHistogram &&
             (result.rank?.players ?? 0) >= MIN_HISTOGRAM_PLAYERS && (
@@ -203,17 +220,18 @@ export function ResultCard(props: ResultCardProps) {
           )}
         </div>
       ) : (
-        <p className="text-center text-sm text-haze">
+        <p data-tour="standing" className="text-center text-sm text-haze">
           {props.blitz
             ? `Blitz cleared in ${formatDuration(result.stats.timeMs)}. Practice only: your score and streak are unchanged.`
-            : 'Practice run. Your score and streak are unchanged.'}
+            : props.demo
+              ? 'Demo sky: not ranked. Your score and streak are unchanged.'
+              : 'Practice run. Your score and streak are unchanged.'}
         </p>
       )}
 
       <div className="flex w-full flex-col gap-2">
-        {ranked &&
-          result.shareText &&
-          (result.shared ? (
+        {((ranked && result.shareText) || props.demo) &&
+          (result.shared && !props.demo ? (
             <p className="flex h-12 items-center justify-center gap-2 rounded-button border border-edge font-medium text-haze">
               <CheckIcon size={18} className="text-gold" />
               Shared in the comments
@@ -223,6 +241,7 @@ export function ResultCard(props: ResultCardProps) {
               type="button"
               onClick={(e) => props.onShare(e.nativeEvent)}
               disabled={busy === 'share'}
+              data-tour="share"
               className="flex h-12 items-center justify-center gap-2 press press-gold rounded-button bg-gold font-semibold text-ink disabled:opacity-60"
             >
               <ShareIcon size={18} />
@@ -284,7 +303,10 @@ export function ResultCard(props: ResultCardProps) {
         </div>
       </div>
 
-      <div className="mt-auto flex flex-col items-center gap-2">
+      <div
+        data-tour="next"
+        className="mt-auto flex flex-col items-center gap-2"
+      >
         <p className="label text-[13px] text-haze">
           Next sky in{' '}
           <span className="text-starlight">

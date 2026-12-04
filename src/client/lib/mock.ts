@@ -50,8 +50,12 @@ const params = (() => {
 })();
 
 const GUEST = params.has('mockguest');
-const ARCHIVE = params.has('mockarchive');
+/** Demo post (?demo=1): practice only, and /api/sky carries the solution for the tour. */
+const DEMO = params.has('demo');
+const ARCHIVE = params.has('mockarchive') || DEMO;
 const FLAKY = params.has('mockflaky');
+/** Forces observe.inSeasonNow, to see the season badge and "See it tonight". */
+const SEASON = params.has('mockseason');
 
 // Deterministic sky -------------------------------------------------------------
 
@@ -244,7 +248,7 @@ function storageSet(key: string, value: string): void {
 }
 
 function dbKey(date: DateKey): string {
-  return `nebus-mock:${date}${ARCHIVE ? ':archive' : ''}`;
+  return `nebus-mock:${date}${DEMO ? ':demo' : ARCHIVE ? ':archive' : ''}`;
 }
 
 function freshUser(date: DateKey): UserPublic {
@@ -259,8 +263,12 @@ function freshUser(date: DateKey): UserPublic {
   };
 }
 
+/** ?mockreset wipes the state once per page load, not on every request. */
+let resetPending = params.has('mockreset');
+
 function loadDb(date: DateKey): MockDb {
-  if (params.has('mockreset')) {
+  if (resetPending) {
+    resetPending = false;
     try {
       window.localStorage.removeItem(TUTORIAL_SEEN_KEY);
     } catch {
@@ -340,6 +348,7 @@ function handleSky(sky: MockSky, db: MockDb): SkyResponse {
     nextSkyAt: nextMidnightUtc(),
     serverNow: Date.now(),
     today: { players: 37, medianMs: 161_000 },
+    ...(DEMO && { demo: { solution: sky.solution } }),
   };
 }
 
@@ -489,11 +498,14 @@ function handleResult(
       latitudes: [-30, 90],
       pointer:
         'Seven bright stars shaped like a ladle, high in the northern sky.',
+      dec: 55.5,
       // Same rule as the server: within one month of the current month, around the year.
-      inSeasonNow: (() => {
-        const d = Math.abs(4 - (new Date().getUTCMonth() + 1)) % 12;
-        return Math.min(d, 12 - d) <= 1;
-      })(),
+      inSeasonNow:
+        SEASON ||
+        (() => {
+          const d = Math.abs(4 - (new Date().getUTCMonth() + 1)) % 12;
+          return Math.min(d, 12 - d) <= 1;
+        })(),
     },
     solution: sky.solution,
     stats,
@@ -537,7 +549,7 @@ export async function mockFetch(
 ): Promise<Response> {
   await delay(120 + Math.random() * 160);
 
-  const date = ARCHIVE ? previousDay(todayKey()) : todayKey();
+  const date = ARCHIVE && !DEMO ? previousDay(todayKey()) : todayKey();
   const sky = buildSky(date);
   const db = loadDb(date);
   const url = new URL(path, 'https://nebus.local');

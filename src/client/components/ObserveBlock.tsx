@@ -3,6 +3,7 @@
 import type { ObserveInfo } from '../../shared/types';
 import { formatBestSeen, formatLatitudes } from '../lib/format';
 import { SparkIcon } from './Icons';
+import { SeeTonight } from './SeeTonight';
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -32,6 +33,9 @@ export function ObserveBlock({ observe }: { observe: ObserveInfo }) {
         <Row label="Visible" value={formatLatitudes(observe.latitudes)} />
         <Row label="Find it" value={observe.pointer} />
       </dl>
+      {observe.inSeasonNow && observe.dec !== undefined && (
+        <SeeTonight dec={observe.dec} pointer={observe.pointer} />
+      )}
     </section>
   );
 }

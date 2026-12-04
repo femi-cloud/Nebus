@@ -117,6 +117,38 @@ body {
   animation: nebus-nudge 1.8s ease-in-out infinite;
 }
 
+/* Demo Tour: gold outline that breathes around the target, bubble that slides in. */
+@keyframes nebus-tour-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgb(242 196 109 / 0.35);
+  }
+  50% {
+    opacity: 0.7;
+    box-shadow: 0 0 0 6px rgb(242 196 109 / 0);
+  }
+}
+
+@utility animate-tour-pulse {
+  animation: nebus-tour-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes nebus-tour-bubble {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-tour-bubble {
+  animation: nebus-tour-bubble 200ms ease-out both;
+}
+
 /* Result: the solved figure draws itself, line after line (see ShapeGlyph). */
 @keyframes nebus-draw {
   from {

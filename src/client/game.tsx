@@ -11,7 +11,9 @@ import { ShapeGlyph } from './components/ShapeGlyph';
 import { TopBar } from './components/TopBar';
 import { TutorialScreen } from './components/TutorialScreen';
 import { BLITZ_MS, useSky, type SkyGame } from './hooks/useSky';
-import type { FigureGhost } from './lib/drawSky';
+import type { FigureGhost, TourMarks } from './lib/drawSky';
+import { TourOverlay } from './tour/TourOverlay';
+import { useTour } from './tour/useTour';
 import { GHOST_MS } from './lib/theme';
 
 function login(): void {
@@ -107,7 +109,14 @@ function StatusLine({ game }: { game: SkyGame }) {
   );
 }
 
-function PlayScreen({ game }: { game: SkyGame }) {
+function PlayScreen({
+  game,
+  tour,
+}: {
+  game: SkyGame;
+  /** Demo Tour marks on the sky; also frees the top edge for the Skip button. */
+  tour: { marks: TourMarks | null } | null;
+}) {
   const [ghost, setGhost] = useState<FigureGhost | null>(null);
   const [peek, setPeek] = useState(false);
   const peekTimer = useRef<number | null>(null);
@@ -133,8 +142,12 @@ function PlayScreen({ game }: { game: SkyGame }) {
   };
 
   return (
-    <main className="mx-auto flex h-full w-full max-w-md flex-col gap-3 px-3 pb-4 pt-3">
-      {!game.isToday && (
+    <main
+      className={`mx-auto flex h-full w-full max-w-md flex-col gap-3 px-3 pb-4 ${
+        tour ? 'pt-14' : 'pt-3'
+      }`}
+    >
+      {!game.isToday && !game.demo && (
         <p className="label rounded-full border border-edge bg-night py-1.5 text-center text-[13px] text-haze">
           Archive sky · practice only
         </p>
@@ -171,6 +184,7 @@ function PlayScreen({ game }: { game: SkyGame }) {
           hints={game.hints}
           finaleAt={game.finaleAt}
           ghost={ghost}
+          tour={tour?.marks ?? null}
           reducedMotion={game.reducedMotion}
           interactive={game.phase === 'play' && !game.veiled}
           onTouch={game.actions.touch}
@@ -284,7 +298,31 @@ function TimeUpScreen({ game }: { game: SkyGame }) {
 
 function App() {
   const game = useSky();
+  const tour = useTour(game);
+  return (
+    <>
+      <Screen game={game} tour={tour} />
+      {tour && tour.step.id !== 9 && (
+        <TourOverlay
+          step={tour.step}
+          bubble={tour.bubble}
+          starIds={tour.marks?.stars ?? []}
+          stars={game.sky?.stars ?? []}
+          onAdvance={tour.advance}
+          onSkip={tour.skip}
+        />
+      )}
+    </>
+  );
+}
 
+function Screen({
+  game,
+  tour,
+}: {
+  game: SkyGame;
+  tour: ReturnType<typeof useTour>;
+}) {
   switch (game.phase) {
     case 'loading':
       return <LoadingScreen />;
@@ -306,24 +344,28 @@ function App() {
       return <TimeUpScreen game={game} />;
     case 'result':
       return game.result && game.sky ? (
-        <ResultCard
-          result={game.result}
-          stars={game.sky.stars}
-          clockOffset={game.clockOffset}
-          busy={game.busy}
-          onShare={(e) => void game.actions.share(e)}
-          onJoin={(e) => void game.actions.join(e)}
-          onReplay={game.actions.replay}
-          onBlitz={game.actions.startBlitz}
-          blitz={game.blitz}
-          joinBlocked={game.joinBlocked}
-          notice={game.notice}
-        />
+        // During the Demo Tour, leave the top edge to the Skip button.
+        <div className={tour ? 'pt-10' : undefined}>
+          <ResultCard
+            result={game.result}
+            stars={game.sky.stars}
+            clockOffset={game.clockOffset}
+            busy={game.busy}
+            onShare={(e) => void game.actions.share(e)}
+            onJoin={(e) => void game.actions.join(e)}
+            onReplay={game.actions.replay}
+            onBlitz={game.actions.startBlitz}
+            blitz={game.blitz}
+            joinBlocked={game.joinBlocked}
+            notice={game.notice}
+            demo={game.demo !== null}
+          />
+        </div>
       ) : (
         <LoadingScreen />
       );
     default:
-      return <PlayScreen game={game} />;
+      return <PlayScreen game={game} tour={tour} />;
   }
 }
 

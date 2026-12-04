@@ -17,7 +17,8 @@
           -90,
           20
         ],
-        "pointer": "Follow the two bright Pointers, Alpha and Beta Centauri, to the small cross."
+        "pointer": "Follow the two bright Pointers, Alpha and Beta Centauri, to the small cross.",
+        "dec": -60.1
       },
       "stars": [
         {
@@ -70,7 +71,8 @@
           -40,
           90
         ],
-        "pointer": "Vega, the brightest corner of the Summer Triangle, with a small parallelogram beside it."
+        "pointer": "Vega, the brightest corner of the Summer Triangle, with a small parallelogram beside it.",
+        "dec": 36.2
       },
       "stars": [
         {
@@ -155,7 +157,8 @@
           -20,
           90
         ],
-        "pointer": "A bright W on the other side of Polaris from the Big Dipper."
+        "pointer": "A bright W on the other side of Polaris from the Big Dipper.",
+        "dec": 60.1
       },
       "stars": [
         {
@@ -222,7 +225,8 @@
           -50,
           90
         ],
-        "pointer": "A small arc of stars halfway between Arcturus and Vega."
+        "pointer": "A small arc of stars halfway between Arcturus and Vega.",
+        "dec": 28.7
       },
       "stars": [
         {
@@ -309,7 +313,8 @@
           -75,
           90
         ],
-        "pointer": "Altair, the southern corner of the Summer Triangle, between two fainter stars."
+        "pointer": "Altair, the southern corner of the Summer Triangle, between two fainter stars.",
+        "dec": 4.5
       },
       "stars": [
         {
@@ -394,7 +399,8 @@
           -10,
           90
         ],
-        "pointer": "The Big Dipper's two pointer stars lead to Polaris, the tip of its handle."
+        "pointer": "The Big Dipper's two pointer stars lead to Polaris, the tip of its handle.",
+        "dec": 80.5
       },
       "stars": [
         {
@@ -475,7 +481,8 @@
           -30,
           90
         ],
-        "pointer": "Seven bright stars shaped like a ladle, high in the northern sky."
+        "pointer": "Seven bright stars shaped like a ladle, high in the northern sky.",
+        "dec": 55.5
       },
       "stars": [
         {
@@ -566,7 +573,8 @@
           -40,
           90
         ],
-        "pointer": "Deneb, a corner of the Summer Triangle, heads a cross along the Milky Way."
+        "pointer": "Deneb, a corner of the Summer Triangle, heads a cross along the Milky Way.",
+        "dec": 39.8
       },
       "stars": [
         {
@@ -663,7 +671,8 @@
           -65,
           90
         ],
-        "pointer": "Follow the Big Dipper's pointer stars away from Polaris to a backward question mark."
+        "pointer": "Follow the Big Dipper's pointer stars away from Polaris to a backward question mark.",
+        "dec": 17.9
       },
       "stars": [
         {
@@ -744,7 +753,8 @@
           -50,
           90
         ],
-        "pointer": "Follow the arc of the Big Dipper's handle to orange Arcturus."
+        "pointer": "Follow the arc of the Big Dipper's handle to orange Arcturus.",
+        "dec": 29.9
       },
       "stars": [
         {
@@ -835,7 +845,8 @@
           -65,
           90
         ],
-        "pointer": "Follow Orion's belt away from Sirius to orange Aldebaran."
+        "pointer": "Follow Orion's belt away from Sirius to orange Aldebaran.",
+        "dec": 20.5
       },
       "stars": [
         {
@@ -902,7 +913,8 @@
           -60,
           90
         ],
-        "pointer": "Draw a line from Rigel through Betelgeuse to reach Castor and Pollux."
+        "pointer": "Draw a line from Rigel through Betelgeuse to reach Castor and Pollux.",
+        "dec": 22.4
       },
       "stars": [
         {
@@ -1019,7 +1031,8 @@
           -75,
           85
         ],
-        "pointer": "Three bright stars in a row mark the belt, between red Betelgeuse and blue Rigel."
+        "pointer": "Three bright stars in a row mark the belt, between red Betelgeuse and blue Rigel.",
+        "dec": 0.1
       },
       "stars": [
         {
@@ -1100,7 +1113,8 @@
           -90,
           40
         ],
-        "pointer": "A long curved hook of stars with red Antares at its heart."
+        "pointer": "A long curved hook of stars with red Antares at its heart.",
+        "dec": -31.5
       },
       "stars": [
         {
@@ -1187,7 +1201,8 @@
           -90,
           55
         ],
-        "pointer": "Just east of the Scorpion's tail, where the Milky Way is brightest."
+        "pointer": "Just east of the Scorpion's tail, where the Milky Way is brightest.",
+        "dec": -29.9
       },
       "stars": [
         {

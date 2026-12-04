@@ -17,6 +17,12 @@ void test('every real constellation has complete, valid observation data', () =>
     assert.ok(south >= -90 && south <= 90, `${shape.id}: south ${south}`);
     assert.ok(north >= -90 && north <= 90, `${shape.id}: north ${north}`);
     assert.ok(south < north, `${shape.id}: band ${south}..${north}`);
+    assert.ok(o.dec >= -90 && o.dec <= 90, `${shape.id}: dec ${o.dec}`);
+    // The figure is visible from somewhere in its own latitude band.
+    assert.ok(
+      o.dec - 90 < north && o.dec + 90 > south,
+      `${shape.id}: dec ${o.dec} vs band ${south}..${north}`
+    );
     assert.ok(
       o.pointer.length > 10 && o.pointer.length <= 100,
       `${shape.id}: pointer length ${o.pointer.length}`

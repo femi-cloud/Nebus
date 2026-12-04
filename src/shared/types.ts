@@ -180,4 +180,9 @@ export interface ObserveInfo {
   pointer: string;
   /** True when bestMonth is within 1 month of the current server month. */
   inSeasonNow: boolean;
+  /**
+   * Declination of the figure's center, in degrees (north positive): its "latitude" on the
+   * sky. Lets the client tell where to look from a given latitude. Optional.
+   */
+  dec?: number;
 }

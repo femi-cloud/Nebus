@@ -27,6 +27,7 @@ export const observeFor = (
     bestMonth: o.bestMonth,
     latitudes: o.latitudes,
     pointer: o.pointer,
+    dec: o.dec,
     inSeasonNow: isInSeason(o.bestMonth, month),
   };
 };
