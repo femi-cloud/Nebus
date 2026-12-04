@@ -276,7 +276,8 @@ export function formatDuration(ms: number): string {
 }
 
 /**
- * Spoiler-free share line, e.g. "Nebus #14 · Orion · ★★★☆ · 1:42 · 0 misses · 0 hints".
+ * Spoiler-free share line, e.g. "Nebus #14 · Orion · ★★★☆ · 1:42 · 0 misses · 0 hints · Flawless".
+ * "Flawless" is appended when the run had no miss and no hint.
  * The four star glyphs show the difficulty (filled = level). Never includes a position or a quadrant.
  */
 export function buildShareText(
@@ -288,7 +289,8 @@ export function buildShareText(
   const diff = '★'.repeat(difficulty) + '☆'.repeat(4 - difficulty);
   const misses = `${stats.misses} ${stats.misses === 1 ? 'miss' : 'misses'}`;
   const hints = `${stats.hints} ${stats.hints === 1 ? 'hint' : 'hints'}`;
-  return `Nebus #${number} · ${shapeName} · ${diff} · ${formatDuration(stats.timeMs)} · ${misses} · ${hints}`;
+  const line = `Nebus #${number} · ${shapeName} · ${diff} · ${formatDuration(stats.timeMs)} · ${misses} · ${hints}`;
+  return stats.misses === 0 && stats.hints === 0 ? `${line} · Flawless` : line;
 }
 
 /** betterThanPct from a 0-based ascending rank (0 = best) and the number of players. */

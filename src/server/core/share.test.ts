@@ -205,3 +205,15 @@ void test('flair: tiers at 3, 7, 30, granted once, never downgraded', async () =
   );
   assert.equal(await flairOfWin(other, USER, DAY), null);
 });
+
+void test('share text: "Flawless" only with no miss and no hint', () => {
+  const at = (misses: number, hints: number) =>
+    buildShareText(14, 'Orion', 3, { timeMs: 102_000, misses, hints });
+  assert.equal(
+    at(0, 0),
+    'Nebus #14 · Orion · ★★★☆ · 1:42 · 0 misses · 0 hints · Flawless'
+  );
+  assert.equal(at(1, 0), 'Nebus #14 · Orion · ★★★☆ · 1:42 · 1 miss · 0 hints');
+  assert.equal(at(0, 1), 'Nebus #14 · Orion · ★★★☆ · 1:42 · 0 misses · 1 hint');
+  assert.ok(!at(2, 2).includes('Flawless'));
+});
