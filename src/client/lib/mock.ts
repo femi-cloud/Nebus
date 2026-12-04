@@ -191,8 +191,9 @@ function buildSky(date: DateKey): MockSky {
   return {
     pub: {
       date,
-      number: Math.max(1, Math.floor(dayMs / 86_400_000) + 1),
-      difficulty: 2,
+      // Same as the server: the demo sky is "Nebus #0", level 1.
+      number: DEMO ? 0 : Math.max(1, Math.floor(dayMs / 86_400_000) + 1),
+      difficulty: DEMO ? 1 : 2,
       stars,
       shape: {
         id: 'mock-dipper',
