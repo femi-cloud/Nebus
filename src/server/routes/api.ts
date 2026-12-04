@@ -1,16 +1,27 @@
 import { Hono, type Context } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import type {
+  HintResponse,
+  JoinResponse,
   ResultResponse,
   SegmentResponse,
+  ShareResponse,
   SkyResponse,
   StartResponse,
 } from '../../shared/api';
 import type { PlayMode } from '../../shared/types';
 import { isPlayMode, isRecord, isStarId } from '../core/guards';
 import { apiError } from '../core/http';
+import { grantFlair } from '../core/flair';
 import { getResult } from '../core/result';
-import { playSegment, readRun, startRun, type Player } from '../core/run';
+import {
+  playSegment,
+  readRun,
+  startRun,
+  takeHint,
+  type Player,
+} from '../core/run';
+import { joinSubreddit, shareResult } from '../core/share';
 import { getSkyForPost, type SkyRecord } from '../core/sky';
 import { nextUtcMidnight, utcDay } from '../core/time';
 import { readUser } from '../core/user';
@@ -106,6 +117,26 @@ api.post('/start', async (c) => {
   return c.json<StartResponse>({ run: outcome.value, serverNow: now });
 });
 
+/**
+ * Streak flair after a ranked win. Lowest priority: a failure is logged and never
+ * fails the segment. Idempotent, so a retried winning seq can grant it again.
+ */
+const giveStreakFlair = async (player: Player): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) return;
+    await grantFlair(redis, player.userId, player.record.date, (text) =>
+      reddit.setUserFlair({
+        subredditName: context.subredditName,
+        username,
+        text,
+      })
+    );
+  } catch (error) {
+    console.error('flair: setUserFlair failed:', error);
+  }
+};
+
 const isSeq = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1;
 
@@ -126,6 +157,9 @@ api.post('/segment', async (c) => {
 
   const outcome = await playSegment(redis, player, body.seq, a, b, Date.now());
   if (!outcome.ok) return apiError(outcome.error, outcome.message);
+  if (player.mode === 'ranked' && outcome.value.run.status === 'won') {
+    await giveStreakFlair(player);
+  }
   return c.json<SegmentResponse>(outcome.value);
 });
 
@@ -140,4 +174,47 @@ api.get('/result', async (c) => {
   const outcome = await getResult(redis, player, Date.now());
   if (!outcome.ok) return apiError(outcome.error, outcome.message);
   return c.json<ResultResponse>(outcome.value);
+});
+
+// POST /api/hint { mode, level }: level 2 needs level 1; a taken level costs nothing.
+api.post('/hint', async (c) => {
+  const body = await readBody(c);
+  if (!context.userId) return apiError('NOT_LOGGED_IN', 'Log in to play');
+  if (!isPlayMode(body.mode)) return badMode();
+  const level = body.level;
+  if (level !== 1 && level !== 2) {
+    return apiError('INVALID_STARS', 'level must be 1 or 2');
+  }
+  const player = await currentPlayer(body.mode);
+  if (player instanceof Response) return player;
+
+  const outcome = await takeHint(redis, player, level);
+  if (!outcome.ok) return apiError(outcome.error, outcome.message);
+  return c.json<HintResponse>(outcome.value);
+});
+
+// POST /api/share: the share line as a comment under the post, by the player, once a day.
+api.post('/share', async (c) => {
+  const player = await currentPlayer('ranked');
+  if (player instanceof Response) return player;
+  const { postId } = context;
+  if (!postId) return apiError('NO_SKY_FOR_POST', 'postId is missing');
+
+  const outcome = await shareResult(redis, player, async (text) =>
+    reddit.submitComment({ id: postId, text, runAs: 'USER' })
+  );
+  if (!outcome.ok) return apiError(outcome.error, outcome.message);
+  return c.json<ShareResponse>(outcome.value);
+});
+
+// POST /api/join: subscribes the player to the subreddit (runs as the user).
+api.post('/join', async (c) => {
+  const { userId } = context;
+  if (!userId) return apiError('NOT_LOGGED_IN', 'Log in to join');
+
+  const outcome = await joinSubreddit(redis, userId, () =>
+    reddit.subscribeToCurrentSubreddit()
+  );
+  if (!outcome.ok) return apiError(outcome.error, outcome.message);
+  return c.json<JoinResponse>(outcome.value);
 });

@@ -3,17 +3,21 @@
 // segment n, invariant 4). Both are written in one HSET. No @devvit import.
 import type {
   ErrorCode,
+  HintResponse,
   SegmentResponse,
   SegmentResult,
 } from '../../shared/api.ts';
 import { compositeScore, toEdge } from '../../shared/api.ts';
 import type {
   Edge,
+  HintReveal,
   PlayMode,
+  Quadrant,
   ResultStats,
   RunState,
   StarId,
 } from '../../shared/types.ts';
+import { SKY_HEIGHT, SKY_WIDTH } from '../../shared/types.ts';
 import { isRunState, isSegmentResponse, parseAs } from './guards.ts';
 import type { SkyRecord } from './sky.ts';
 import { KEYS, withLockWait, type Store } from './store.ts';
@@ -23,7 +27,7 @@ import { markTutorialSeen, recordWin } from './user.ts';
 export type Outcome<T> =
   { ok: true; value: T } | { ok: false; error: ErrorCode; message: string };
 
-const fail = <T>(error: ErrorCode, message: string): Outcome<T> => ({
+export const fail = <T>(error: ErrorCode, message: string): Outcome<T> => ({
   ok: false,
   error,
   message,
@@ -32,12 +36,17 @@ const fail = <T>(error: ErrorCode, message: string): Outcome<T> => ({
 /** Who plays which sky: the context of every run operation. */
 export type Player = { record: SkyRecord; userId: string; mode: PlayMode };
 
-const runKey = ({ record, userId, mode }: Player): string =>
+export const runKey = ({ record, userId, mode }: Player): string =>
   mode === 'ranked'
     ? KEYS.ranked(record.date, userId)
     : KEYS.practice(record.date, userId);
 
-const lockName = (player: Player): string => `run:${runKey(player)}`;
+/** Runs `work` alone on this run: one request at a time per player and mode. */
+export const withRunLock = <T>(
+  store: Store,
+  player: Player,
+  work: () => Promise<T>
+): Promise<T> => withLockWait(store, `run:${runKey(player)}`, work);
 
 /** The run of a player, or null if never started. */
 export const readRun = async (
@@ -101,7 +110,7 @@ export const startRun = async (
     }
   }
   const key = runKey(player);
-  return withLockWait(store, lockName(player), async () => {
+  return withRunLock(store, player, async () => {
     if (player.mode === 'ranked') {
       const existing = await readRun(store, player);
       if (existing?.status === 'won') {
@@ -185,9 +194,9 @@ export const playSegment = async (
   now: number
 ): Promise<Outcome<SegmentResponse>> => {
   const key = runKey(player);
-  const outcome = await withLockWait(
+  const outcome = await withRunLock(
     store,
-    lockName(player),
+    player,
     async (): Promise<Outcome<SegmentResponse>> => {
       const run = await readRun(store, player);
       if (!run) return fail('RUN_NOT_STARTED', 'Call /api/start first');
@@ -224,3 +233,65 @@ export const playSegment = async (
   }
   return outcome;
 };
+
+/** Quadrant of the sky holding a point (the halves split at SKY_WIDTH/2, SKY_HEIGHT/2). */
+export const quadrantOf = (x: number, y: number): Quadrant =>
+  y < SKY_HEIGHT / 2
+    ? x < SKY_WIDTH / 2
+      ? 'top-left'
+      : 'top-right'
+    : x < SKY_WIDTH / 2
+      ? 'bottom-left'
+      : 'bottom-right';
+
+/**
+ * Pure. Level 1: quadrant of the figure's centroid. Level 2: a figure star not linked
+ * yet (or, if every star has a segment, an end of a segment still missing).
+ */
+export const hintFor = (
+  level: 1 | 2,
+  run: RunState,
+  record: SkyRecord
+): HintReveal => {
+  if (level === 1) {
+    const ids = new Set(record.figureStarIds);
+    const stars = record.sky.stars.filter((star) => ids.has(star.id));
+    const cx = stars.reduce((sum, star) => sum + star.x, 0) / stars.length;
+    const cy = stars.reduce((sum, star) => sum + star.y, 0) / stars.length;
+    return { level: 1, quadrant: quadrantOf(cx, cy) };
+  }
+  const linked = new Set(run.foundEdges.flat());
+  const found = new Set(run.foundEdges.map(edgeKey));
+  const starId =
+    record.figureStarIds.find((id) => !linked.has(id)) ??
+    record.solution.find((edge) => !found.has(edgeKey(edge)))?.[0] ??
+    record.figureStarIds[0] ??
+    0;
+  return { level: 2, starId };
+};
+
+/**
+ * POST /api/hint. A level already taken is returned again at no cost; level 2 needs
+ * level 1 (HINT_ORDER). Each new hint counts in the score.
+ */
+export const takeHint = async (
+  store: Store,
+  player: Player,
+  level: 1 | 2
+): Promise<Outcome<HintResponse>> =>
+  withRunLock(store, player, async (): Promise<Outcome<HintResponse>> => {
+    const run = await readRun(store, player);
+    if (!run) return fail('RUN_NOT_STARTED', 'Call /api/start first');
+    const taken = run.hints[level - 1];
+    if (taken) return { ok: true, value: { hint: taken, run } };
+    if (run.status !== 'playing') {
+      return fail('RUN_FINISHED', 'This run is already won');
+    }
+    if (level === 2 && run.hints.length === 0) {
+      return fail('HINT_ORDER', 'Take the level 1 hint first');
+    }
+    const hint = hintFor(level, run, player.record);
+    const next: RunState = { ...run, hints: [...run.hints, hint] };
+    await store.hSet(runKey(player), { state: JSON.stringify(next) });
+    return { ok: true, value: { hint, run: next } };
+  });

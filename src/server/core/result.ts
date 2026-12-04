@@ -1,6 +1,7 @@
 // GET /api/result: the end screen of a won run. No @devvit import.
 import type { ResultResponse, SkyTeaser } from '../../shared/api.ts';
 import { buildShareText } from '../../shared/api.ts';
+import { flairOfWin } from './flair.ts';
 import { nextDay } from './post.ts';
 import { readRun, runStats, type Outcome, type Player } from './run.ts';
 import { readSky } from './sky.ts';
@@ -38,13 +39,14 @@ export const getResult = async (
   const stats = runStats(run);
   const ranked = mode === 'ranked';
 
-  const [user, rank, histogram, sharedId, tomorrow] = await Promise.all([
+  const [user, rank, histogram, sharedId, flair, tomorrow] = await Promise.all([
     readUser(store, userId, '', utcDay(now)),
     ranked ? dayRank(store, record.date, userId) : null,
     ranked ? missHistogram(store, record.date) : null,
     ranked
       ? store.hGet(KEYS.ranked(record.date, userId), SHARED_FIELD)
       : undefined,
+    ranked ? flairOfWin(store, userId, record.date) : null,
     tomorrowTeaser(store, now),
   ]);
 
@@ -63,7 +65,7 @@ export const getResult = async (
       rank,
       streak: user.streak,
       bestStreak: user.bestStreak,
-      flair: null, // phase 6
+      flair,
       shareText: ranked
         ? buildShareText(sky.number, sky.shape.name, sky.difficulty, stats)
         : null,

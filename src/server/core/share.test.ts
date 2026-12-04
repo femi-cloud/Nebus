@@ -1,0 +1,207 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildShareText } from '../../shared/api.ts';
+import type { PlayMode } from '../../shared/types.ts';
+import { fakeStore, playAll } from './fakes.ts';
+import { flairFor, flairOfWin, grantFlair } from './flair.ts';
+import { getResult } from './result.ts';
+import {
+  hintFor,
+  playSegment,
+  quadrantOf,
+  readRun,
+  runStats,
+  startRun,
+  takeHint,
+  type Player,
+} from './run.ts';
+import { joinSubreddit, shareResult, type PostComment } from './share.ts';
+import { ensureSky } from './sky.ts';
+import { KEYS } from './store.ts';
+import { readUser } from './user.ts';
+
+const DAY = '2026-12-10';
+const T0 = Date.parse(`${DAY}T10:00:00Z`);
+const USER = 't2_alice';
+
+const setup = async () => {
+  const fake = fakeStore();
+  const record = await ensureSky(fake.store, DAY);
+  const player = (mode: PlayMode): Player => ({ record, userId: USER, mode });
+  return { ...fake, record, player };
+};
+
+const errorOf = (outcome: { ok: true } | { ok: false; error: string }) =>
+  outcome.ok ? null : outcome.error;
+
+void test('quadrantOf splits the 320 x 480 sky in four', () => {
+  assert.equal(quadrantOf(10, 10), 'top-left');
+  assert.equal(quadrantOf(300, 10), 'top-right');
+  assert.equal(quadrantOf(10, 470), 'bottom-left');
+  assert.equal(quadrantOf(160, 240), 'bottom-right');
+});
+
+void test('hints: order, no double cost, level 2 is an unlinked figure star', async () => {
+  const { store, record, player } = await setup();
+  const ranked = player('ranked');
+  assert.equal(errorOf(await takeHint(store, ranked, 1)), 'RUN_NOT_STARTED');
+  await startRun(store, ranked, true, T0);
+  assert.equal(errorOf(await takeHint(store, ranked, 2)), 'HINT_ORDER');
+
+  const one = await takeHint(store, ranked, 1);
+  assert.ok(one.ok);
+  const ids = new Set(record.figureStarIds);
+  const figure = record.sky.stars.filter((star) => ids.has(star.id));
+  const cx = figure.reduce((sum, star) => sum + star.x, 0) / figure.length;
+  const cy = figure.reduce((sum, star) => sum + star.y, 0) / figure.length;
+  assert.deepEqual(one.value.hint, { level: 1, quadrant: quadrantOf(cx, cy) });
+  assert.deepEqual(await takeHint(store, ranked, 1), one);
+
+  // Link the first solution edge: level 2 must point at another figure star.
+  const [x, y] = record.solution[0] ?? [0, 0];
+  await playSegment(store, ranked, 1, x, y, T0 + 1000);
+  const two = await takeHint(store, ranked, 2);
+  assert.ok(two.ok);
+  const hint = two.value.hint;
+  assert.equal(hint.level, 2);
+  if (hint.level === 2) {
+    assert.ok(ids.has(hint.starId));
+    assert.ok(hint.starId !== x && hint.starId !== y);
+  }
+  assert.equal(two.value.run.hints.length, 2);
+  assert.deepEqual((await takeHint(store, ranked, 2)).ok, true);
+  assert.equal((await readRun(store, ranked))?.hints.length, 2);
+});
+
+void test('hintFor level 2 falls back to a missing edge when every star is linked', async () => {
+  const { record, player } = await setup();
+  const run = await (async () => {
+    const { store } = fakeStore();
+    await startRun(store, player('practice'), false, T0);
+    return readRun(store, player('practice'));
+  })();
+  assert.ok(run);
+  // Every edge found but the last one: all stars may be linked already.
+  const allButLast = { ...run, foundEdges: record.solution.slice(0, -1) };
+  const hint = hintFor(2, allButLast, record);
+  assert.equal(hint.level, 2);
+  assert.ok(record.figureStarIds.includes(hint.level === 2 ? hint.starId : -1));
+});
+
+void test('hints count in the score and stop at the win', async () => {
+  const { store, player } = await setup();
+  const ranked = player('ranked');
+  await startRun(store, ranked, true, T0);
+  await takeHint(store, ranked, 1);
+  const last = await playAll(store, ranked, 1, T0 + 1000);
+  assert.ok(last?.ok);
+  assert.equal(runStats(last.value.run).hints, 1);
+  // A taken hint is still returned, a new one is refused.
+  assert.equal((await takeHint(store, ranked, 1)).ok, true);
+  assert.equal(errorOf(await takeHint(store, ranked, 2)), 'RUN_FINISHED');
+});
+
+void test('share: won ranked only, once, REDDIT_ERROR can be retried', async () => {
+  const { store, record, player } = await setup();
+  const texts: string[] = [];
+  const post: PostComment = async (text) => {
+    texts.push(text);
+    return { id: `t1_${texts.length}` };
+  };
+  const ranked = player('ranked');
+  assert.equal(errorOf(await shareResult(store, ranked, post)), 'NOT_FINISHED');
+  await startRun(store, ranked, true, T0);
+  const last = await playAll(store, ranked, 1, T0 + 1000);
+  assert.ok(last?.ok);
+
+  const broken: PostComment = async () => {
+    throw new Error('rate limited');
+  };
+  assert.equal(
+    errorOf(await shareResult(store, ranked, broken)),
+    'REDDIT_ERROR'
+  );
+
+  const [first, second] = await Promise.all([
+    shareResult(store, ranked, post),
+    shareResult(store, ranked, post),
+  ]);
+  assert.deepEqual(
+    [first, second].map((o) => (o.ok ? o.value.commentId : o.error)).sort(),
+    ['ALREADY_SHARED', 't1_1']
+  );
+  assert.deepEqual(texts, [
+    buildShareText(
+      record.sky.number,
+      record.sky.shape.name,
+      record.sky.difficulty,
+      runStats(last.value.run)
+    ),
+  ]);
+  const result = await getResult(store, ranked, T0 + 99_000);
+  assert.equal(result.ok && result.value.shared, true);
+  // A practice request shares the ranked run, never a practice run.
+  assert.equal(
+    errorOf(await shareResult(store, player('practice'), post)),
+    'ALREADY_SHARED'
+  );
+});
+
+void test('join: stores joined, REDDIT_ERROR leaves it unset', async () => {
+  const { store } = fakeStore();
+  const refused = await joinSubreddit(store, USER, async () => {
+    throw new Error('nope');
+  });
+  assert.equal(errorOf(refused), 'REDDIT_ERROR');
+  assert.equal((await readUser(store, USER, 'alice', DAY)).joined, false);
+
+  const joined = await joinSubreddit(store, USER, async () => {});
+  assert.deepEqual(joined, { ok: true, value: { joined: true } });
+  assert.equal((await readUser(store, USER, 'alice', DAY)).joined, true);
+});
+
+void test('flair: tiers at 3, 7, 30, granted once, never downgraded', async () => {
+  assert.deepEqual([1, 2, 3, 6, 7, 29, 30, 100].map(flairFor), [
+    null,
+    null,
+    'Observer',
+    'Observer',
+    'Astronomer',
+    'Astronomer',
+    'Sky Cartographer',
+    'Sky Cartographer',
+  ]);
+  const { store } = fakeStore();
+  const set: string[] = [];
+  const setFlair = async (text: string) => {
+    set.push(text);
+  };
+  const win = async (streak: number, date: string) => {
+    await store.hSet(KEYS.user(USER), {
+      streak: String(streak),
+      lastSolvedDate: date,
+    });
+    return grantFlair(store, USER, date, setFlair);
+  };
+  assert.equal(await win(2, '2026-12-10'), null);
+  assert.equal(await win(3, '2026-12-11'), 'Observer');
+  assert.equal(await grantFlair(store, USER, '2026-12-11', setFlair), null);
+  assert.equal(await flairOfWin(store, USER, '2026-12-11'), 'Observer');
+  assert.equal(await win(4, '2026-12-12'), null);
+  assert.equal(await flairOfWin(store, USER, '2026-12-12'), null);
+  assert.equal(await win(7, '2026-12-15'), 'Astronomer');
+  assert.equal(await win(3, '2026-12-20'), null); // streak broken and rebuilt
+  // Not the win that moved the streak (a late win of an older day).
+  assert.equal(await grantFlair(store, USER, '2026-12-01', setFlair), null);
+  assert.deepEqual(set, ['Observer', 'Astronomer']);
+
+  // A failing Reddit call grants nothing, so the next win tries again.
+  const { store: other } = fakeStore();
+  await other.hSet(KEYS.user(USER), { streak: '3', lastSolvedDate: DAY });
+  await assert.rejects(
+    grantFlair(other, USER, DAY, async () => {
+      throw new Error('no flair permission');
+    })
+  );
+  assert.equal(await flairOfWin(other, USER, DAY), null);
+});
