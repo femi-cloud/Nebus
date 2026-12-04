@@ -5,7 +5,7 @@ import {
   type ResultResponse,
   type SkyTeaser,
 } from '../../shared/api';
-import { context } from '@devvit/web/client';
+import { context, navigateTo } from '@devvit/web/client';
 import type { Star } from '../../shared/types';
 import { useNow } from '../hooks/useNow';
 import { formatCountdown, formatSkyDate } from '../lib/format';
@@ -65,13 +65,27 @@ function TomorrowTeaser({ teaser }: { teaser: SkyTeaser }) {
   );
 }
 
-/** "r/name" of the current subreddit, or null outside Reddit. */
-function subredditLabel(): string | null {
+/** Name of the current subreddit (without "r/"), or null outside Reddit. */
+function subredditName(): string | null {
   try {
-    const name = context.subredditName;
-    return name ? `r/${name}` : null;
+    return context.subredditName || null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Opens the subreddit page, which always has Reddit's own Join button (the game's top
+ * bar has none on the Android app).
+ */
+function openSubreddit(name: string): void {
+  try {
+    navigateTo(`https://www.reddit.com/r/${encodeURIComponent(name)}`);
+  } catch {
+    window.open(
+      `https://www.reddit.com/r/${encodeURIComponent(name)}`,
+      '_blank'
+    );
   }
 }
 
@@ -103,6 +117,7 @@ export function ResultCard(props: ResultCardProps) {
   const ranked = result.mode === 'ranked';
   const credit = creditLine(result);
   const rank = rankLine(result);
+  const sub = subredditName();
   const flawless = result.stats.misses === 0 && result.stats.hints === 0;
   const revealDelay = figure.edges.length * 140 + 300;
 
@@ -214,14 +229,22 @@ export function ResultCard(props: ResultCardProps) {
               {busy === 'share' ? 'Sharing…' : 'Share result in comments'}
             </button>
           ))}
-        {result.showJoin && props.joinBlocked && (
-          <p className="flex min-h-12 items-center justify-center gap-2 rounded-button border border-edge px-4 py-2 text-center text-sm text-haze">
-            <JoinIcon size={18} className="shrink-0 text-starlight" />
-            {subredditLabel()
-              ? `Follow ${subredditLabel()} with Reddit’s Join button at the top of the post.`
-              : 'Follow the subreddit with Reddit’s Join button at the top of the post.'}
-          </p>
-        )}
+        {result.showJoin &&
+          props.joinBlocked &&
+          (sub ? (
+            <button
+              type="button"
+              onClick={() => openSubreddit(sub)}
+              className="flex h-12 items-center justify-center gap-2 press rounded-button border border-edge bg-night font-semibold text-starlight hover:border-haze"
+            >
+              <JoinIcon size={18} />
+              Open r/{sub} to join
+            </button>
+          ) : (
+            <p className="flex min-h-12 items-center justify-center rounded-button border border-edge px-4 py-2 text-center text-sm text-haze">
+              Follow the subreddit to get tomorrow’s sky.
+            </p>
+          ))}
         {result.showJoin && !props.joinBlocked && (
           <button
             type="button"
