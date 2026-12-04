@@ -30,9 +30,9 @@ Built with Devvit Web for Reddit's Game of the Day hackathon.
   - How many misses the others needed.
   - Your streak.
   - A teaser of tomorrow's sky (figure size and difficulty, never the shape).
-- **From the puzzle to the real sky.** After the win, each real constellation shows when it is best seen, from which latitudes, and how to find it from a well-known neighbor. A gold badge says when it is in tonight's sky this month.
+- **From the puzzle to the real sky.** After the win, each real constellation shows when it is best seen, from which latitudes, and how to find it from a well-known neighbor. A gold badge marks the constellations that are in season right now.
 - **First-visit tutorial.** A three-star practice sky, judged in the browser, playable even when logged out.
-- **15 constellations**, most of them real (Orion, Cassiopeia, Southern Cross, Big Dipper...), each with a short fact revealed on the result screen.
+- **15 figures from the real sky** (Orion, Cassiopeia, Southern Cross, the Big Dipper, the Teapot...), each with a short fact revealed on the result screen.
 - **Four sky levels.** From a gentle sky of 40 stars to a deep sky of 54 stars with partial copies of the figure as decoys.
 - **Accessible.**
   - Touch targets of at least 44 px and contrast of at least 4.5:1.

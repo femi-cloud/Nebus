@@ -118,11 +118,26 @@ Contrat ajouté : `SegmentResponse.nearMiss?: boolean`, `ShapePreview.span?: num
 
 Si on ne garde que deux ajouts : A (la difficulté baisse sans perdre le défi) et H (chaque trait fait plaisir).
 
-## Décisions à prendre ensemble
+## Décisions (prises le 4 déc)
 
-- On fait la Weekly Cup ? Si oui : la règle de classement ci-dessus convient-elle ?
-- Bilingue : oui ou non pour la soumission ?
-- Flawless dans `buildShareText` : d'accord pour modifier le helper partagé ?
-- Section 6 : tu prends A, B, D, E, F côté serveur ? Les champs du contrat sont déjà prêts.
-- `nearMiss` (A) : d'accord pour donner cette information au joueur ?
-- Atlas : liste des formes envoyée par le serveur, ou importée côté client depuis `shapes.json` (poids du bundle à mesurer) ?
+| Sujet                                         | Décision                                                                                                                                       |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weekly Cup                                    | Seulement s'il reste du temps dimanche. La règle de classement de la section 2 est validée                                                     |
+| Bilingue                                      | Non avant la soumission                                                                                                                        |
+| Atlas                                         | Non avant la soumission                                                                                                                        |
+| Constellations des joueurs                    | Non avant la soumission                                                                                                                        |
+| Flawless dans `buildShareText`                | Oui, via une petite PR commune proposée par Loan. Le dessin de la figure en caractères viendra plus tard, s'il reste du temps                  |
+| A, B, D, E, F côté serveur                    | Oui, pris par Loan                                                                                                                             |
+| `nearMiss`                                    | Oui                                                                                                                                            |
+| D, densité                                    | 34 / 38 / 42 / 46 étoiles, vignette orientée comme dans le ciel jusqu'au niveau 3                                                              |
+| B, `span`                                     | Envoyé aux niveaux 1 à 3, pas au niveau 4. Le client le gère : sans `span`, la vignette s'agrandit quand même, sans le contour à taille réelle |
+| +5 s par raté                                 | Abandonné : le classement trie déjà d'abord par nombre de ratés                                                                                |
+| Indice gratuit ou forme révélée après X ratés | Non : ça récompenserait le spam                                                                                                                |
+| Voile anti-spam (client)                      | Fait                                                                                                                                           |
+
+**Point ouvert : leurres plus pâles au niveau 1.** C'est contraire à l'invariant 1 du CLAUDE.md (« magnitudes et scintillement des leurres tirés comme ceux de la forme »). Avec des leurres plus pâles, il suffit de relier les étoiles les plus brillantes : le niveau 1 se résout sans chercher la forme, et un script peut lire la solution dans `SkyPublic`. Deux options :
+
+1. Ne pas le faire. Le niveau 1 est déjà plus facile avec 34 étoiles, aucune copie partielle de la figure, la vignette orientée, `span` et `nearMiss`.
+2. Le faire en connaissance de cause, et modifier l'invariant 1 dans le CLAUDE.md pour l'écrire noir sur blanc (« sauf au niveau 1 »).
+
+Recommandation : option 1, puis rejuger au playtest avec les nouveaux réglages.
