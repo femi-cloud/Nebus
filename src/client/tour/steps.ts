@@ -116,21 +116,18 @@ export const STEPS: Record<StepId, TourStep> = {
   },
 };
 
-/** The tour is over (finished or skipped) for this sky, in this browser. */
-const doneKey = (date: string) => `nebus:tour-done:${date}`;
+/**
+ * The tour is over (finished or skipped) for this sky, in this page only. Not stored:
+ * every new opening of a demo post plays the tour from the start, so a video can be
+ * filmed again on the same phone. A reload mid-tour still resumes, since the step comes
+ * from the run state.
+ */
+const done = new Set<string>();
 
 export function isTourDone(date: string): boolean {
-  try {
-    return window.localStorage.getItem(doneKey(date)) === '1';
-  } catch {
-    return false;
-  }
+  return done.has(date);
 }
 
 export function markTourDone(date: string): void {
-  try {
-    window.localStorage.setItem(doneKey(date), '1');
-  } catch {
-    // Not saved: the tour may show again after a reload, which is harmless.
-  }
+  done.add(date);
 }

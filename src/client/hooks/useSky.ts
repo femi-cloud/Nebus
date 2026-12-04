@@ -234,15 +234,12 @@ export function useSky() {
         return;
       }
 
-      // Demo post reloaded after the win: back to the result, where the tour goes on.
-      if (res.demo && res.practiceRun?.status === 'won') {
-        applyRun(res.practiceRun);
-        seqRef.current = res.practiceRun.lastSeq;
-        await openResult('practice');
-        return;
-      }
+      // Demo post opened again after a win: start a fresh practice run (the server
+      // replaces the old one on the first touch), so the Demo Tour can be filmed again.
+      // A demo run still in progress resumes below, like any other run.
 
       const saved = m === 'ranked' ? res.rankedRun : res.practiceRun;
+      // (on a demo post, a won practice run is not resumable: a new take starts)
       const resumable = saved && saved.status === 'playing' ? saved : null;
       applyRun(resumable);
       seqRef.current = resumable?.lastSeq ?? 0;
