@@ -116,6 +116,12 @@ export function useSky() {
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     )
   );
+  /**
+   * Reddit refused to subscribe the player (REDDIT_ERROR). Before App Review this is the
+   * case for everyone but the app owner: the Result screen then points to Reddit's own
+   * Join button instead.
+   */
+  const [joinBlocked, setJoinBlocked] = useState(false);
   /** Progress key for which the "stuck" delay elapsed (see `stuck` below). */
   const [stuckKey, setStuckKey] = useState<string | null>(null);
 
@@ -549,9 +555,16 @@ export function useSky() {
         setResult((r) => (r ? { ...r, showJoin: false } : r));
         toast('Joined. See you under tomorrow’s sky');
       } catch (err) {
-        if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN')
+        if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN') {
           promptLogin();
-        else flashNotice('Could not join right now.');
+        } else if (
+          err instanceof ApiRequestError &&
+          err.code === 'REDDIT_ERROR'
+        ) {
+          setJoinBlocked(true);
+        } else {
+          flashNotice('Could not join right now. Try again.');
+        }
       } finally {
         setBusy(null);
       }
@@ -603,6 +616,7 @@ export function useSky() {
     blitz,
     soundOn,
     stuck,
+    joinBlocked,
     showTutorial:
       phase === 'play' &&
       !tutorialDone &&

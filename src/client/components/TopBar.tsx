@@ -16,8 +16,8 @@ interface TopBarProps {
   onHint: () => void;
   /** Player stuck: the hint button pulses. */
   hintNudge: boolean;
-  /** Shows the figure at true size on the sky. Null when the server gives no span. */
-  onShowScale: (() => void) | null;
+  /** Tap on the thumbnail: shows the figure larger (and at true size when known). */
+  onShowFigure: () => void;
   startedAt: number | null;
   finishedAt: number | null;
   /** serverNow - Date.now(), so the display matches the server clock. */
@@ -68,20 +68,14 @@ export function TopBar(props: TopBarProps) {
   const { shape, found, total, misses } = props;
   return (
     <header className="flex items-center gap-3 rounded-panel border border-edge bg-night px-3 py-2">
-      {props.onShowScale ? (
-        <button
-          type="button"
-          onClick={props.onShowScale}
-          aria-label="Show the figure at its real size on the sky"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-edge bg-ink transition-colors hover:border-haze"
-        >
-          <ShapeGlyph points={shape.points} edges={shape.edges} size={36} />
-        </button>
-      ) : (
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-edge bg-ink">
-          <ShapeGlyph points={shape.points} edges={shape.edges} size={36} />
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={props.onShowFigure}
+        aria-label={`Show the ${shape.name} figure larger`}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-edge bg-ink transition-colors hover:border-haze"
+      >
+        <ShapeGlyph points={shape.points} edges={shape.edges} size={36} />
+      </button>
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-lg font-semibold leading-tight">
           {shape.name}

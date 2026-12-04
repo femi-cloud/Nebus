@@ -5,6 +5,7 @@ import {
   type ResultResponse,
   type SkyTeaser,
 } from '../../shared/api';
+import { context } from '@devvit/web/client';
 import type { Star } from '../../shared/types';
 import { useNow } from '../hooks/useNow';
 import { formatCountdown, formatSkyDate } from '../lib/format';
@@ -33,6 +34,10 @@ interface ResultCardProps {
   onBlitz: () => void;
   /** This result closes a Blitz run (cleared before the time limit). */
   blitz: boolean;
+  /** Reddit refused the subscription: point to Reddit's own Join button instead. */
+  joinBlocked: boolean;
+  /** Short feedback of the last action (share or join failure), null if none. */
+  notice: string | null;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -57,6 +62,16 @@ function TomorrowTeaser({ teaser }: { teaser: SkyTeaser }) {
       <DifficultyBars level={teaser.difficulty} />
     </p>
   );
+}
+
+/** "r/name" of the current subreddit, or null outside Reddit. */
+function subredditLabel(): string | null {
+  try {
+    const name = context.subredditName;
+    return name ? `r/${name}` : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Below this many finishers the misses histogram says nothing useful. */
@@ -172,7 +187,9 @@ export function ResultCard(props: ResultCardProps) {
         </div>
       ) : (
         <p className="text-center text-sm text-haze">
-          Practice run. Your score and streak are unchanged.
+          {props.blitz
+            ? `Blitz cleared in ${formatDuration(result.stats.timeMs)}. Practice only: your score and streak are unchanged.`
+            : 'Practice run. Your score and streak are unchanged.'}
         </p>
       )}
 
@@ -195,7 +212,15 @@ export function ResultCard(props: ResultCardProps) {
               {busy === 'share' ? 'Sharing…' : 'Share result in comments'}
             </button>
           ))}
-        {result.showJoin && (
+        {result.showJoin && props.joinBlocked && (
+          <p className="flex min-h-12 items-center justify-center gap-2 rounded-button border border-edge px-4 py-2 text-center text-sm text-haze">
+            <JoinIcon size={18} className="shrink-0 text-starlight" />
+            {subredditLabel()
+              ? `Follow ${subredditLabel()} with Reddit’s Join button at the top of the post.`
+              : 'Follow the subreddit with Reddit’s Join button at the top of the post.'}
+          </p>
+        )}
+        {result.showJoin && !props.joinBlocked && (
           <button
             type="button"
             onClick={(e) => props.onJoin(e.nativeEvent)}
@@ -206,6 +231,13 @@ export function ResultCard(props: ResultCardProps) {
             Join for tomorrow’s sky
           </button>
         )}
+        <p
+          className="min-h-5 text-center text-sm text-haze"
+          role="status"
+          aria-live="polite"
+        >
+          {props.notice}
+        </p>
         <div className="flex gap-2">
           <button
             type="button"

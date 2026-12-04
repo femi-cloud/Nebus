@@ -1,6 +1,6 @@
 import './index.css';
 
-import { StrictMode, useState, type ReactNode } from 'react';
+import { StrictMode, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showLoginPrompt } from '@devvit/web/client';
 import { SoundOffIcon, SoundOnIcon } from './components/Icons';
@@ -12,6 +12,7 @@ import { TopBar } from './components/TopBar';
 import { TutorialScreen } from './components/TutorialScreen';
 import { BLITZ_MS, useSky, type SkyGame } from './hooks/useSky';
 import type { FigureGhost } from './lib/drawSky';
+import { GHOST_MS } from './lib/theme';
 
 function login(): void {
   try {
@@ -108,20 +109,28 @@ function StatusLine({ game }: { game: SkyGame }) {
 
 function PlayScreen({ game }: { game: SkyGame }) {
   const [ghost, setGhost] = useState<FigureGhost | null>(null);
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | null>(null);
   const sky = game.sky;
   if (!sky) return null;
   const playing = game.run?.status === 'playing';
   const span = sky.shape.span;
-  const showScale =
-    span !== undefined && span > 0
-      ? () =>
-          setGhost({
-            points: sky.shape.points,
-            edges: sky.shape.edges,
-            span,
-            at: performance.now(),
-          })
-      : null;
+
+  // Tap on the thumbnail: the figure, larger, in a corner of the sky. When the server
+  // gives the figure's size, its true-scale outline is also drawn on the sky.
+  const showFigure = () => {
+    setPeek(true);
+    if (peekTimer.current !== null) window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(false), GHOST_MS);
+    if (span !== undefined && span > 0) {
+      setGhost({
+        points: sky.shape.points,
+        edges: sky.shape.edges,
+        span,
+        at: performance.now(),
+      });
+    }
+  };
 
   return (
     <main className="mx-auto flex h-full w-full max-w-md flex-col gap-3 px-3 pb-4 pt-3">
@@ -146,7 +155,7 @@ function PlayScreen({ game }: { game: SkyGame }) {
         hintLoading={game.busy === 'hint'}
         onHint={() => void game.actions.requestHint()}
         hintNudge={game.stuck}
-        onShowScale={showScale}
+        onShowFigure={showFigure}
         startedAt={game.run?.startedAt ?? null}
         finishedAt={game.run?.finishedAt ?? null}
         clockOffset={game.clockOffset}
@@ -167,6 +176,24 @@ function PlayScreen({ game }: { game: SkyGame }) {
           onTouch={game.actions.touch}
           onSegment={game.actions.submitSegment}
         />
+        {peek && (
+          <div
+            className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-1 rounded-panel border border-edge bg-night/90 p-3 animate-fade-in"
+            role="status"
+          >
+            <ShapeGlyph
+              points={sky.shape.points}
+              edges={sky.shape.edges}
+              size={128}
+              title={`${sky.shape.name}, ${sky.shape.starCount} stars`}
+            />
+            <span className="label text-[13px] text-haze">
+              {span !== undefined && span > 0
+                ? 'Real size shown on the sky'
+                : `${sky.shape.starCount} stars`}
+            </span>
+          </div>
+        )}
         {!game.user && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
             <button
@@ -276,6 +303,8 @@ function App() {
           onReplay={game.actions.replay}
           onBlitz={game.actions.startBlitz}
           blitz={game.blitz}
+          joinBlocked={game.joinBlocked}
+          notice={game.notice}
         />
       ) : (
         <LoadingScreen />
