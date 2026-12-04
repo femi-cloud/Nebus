@@ -1,0 +1,102 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #0A0F24; overflow: hidden; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg id="art" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+// Nebus community art: banner (desktop, mobile) and icon. Ink sky, starlight dots,
+// one gold constellation. Same tokens as the game. Query: ?kind=banner|mobile|icon
+const INK = '#0A0F24', STAR = '#EEF0F7', GOLD = '#F2C46D', HAZE = '#A3ABC8';
+const kind = new URLSearchParams(location.search).get('kind') || 'banner';
+const SIZES = { banner: [1920, 384], mobile: [1600, 480], icon: [512, 512] };
+const [W, H] = SIZES[kind];
+const svg = document.getElementById('art');
+svg.setAttribute('width', W); svg.setAttribute('height', H);
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+// Seeded RNG so the art is the same on every render.
+let seed = 20261208;
+const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+const NS = 'http://www.w3.org/2000/svg';
+const el = (name, attrs, parent = svg) => {
+  const e = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+};
+
+const defs = el('defs', {});
+const glow = el('filter', { id: 'glow', x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
+el('feGaussianBlur', { stdDeviation: kind === 'icon' ? 7 : 6, result: 'b' }, glow);
+const merge = el('feMerge', {}, glow);
+el('feMergeNode', { in: 'b' }, merge);
+el('feMergeNode', { in: 'SourceGraphic' }, merge);
+
+el('rect', { x: 0, y: 0, width: W, height: H, fill: INK });
+
+// Background stars, avoiding a box around the figure.
+function scatter(count, avoid) {
+  for (let i = 0; i < count; i++) {
+    const x = rnd() * W, y = rnd() * H;
+    if (avoid && x > avoid.x && x < avoid.x + avoid.w && y > avoid.y && y < avoid.y + avoid.h && rnd() < 0.7) continue;
+    const big = rnd() < 0.08;
+    const r = big ? 1.8 + rnd() * 1.2 : 0.6 + rnd() * 0.9;
+    const o = big ? 0.75 + rnd() * 0.25 : 0.25 + rnd() * 0.45;
+    if (big) el('circle', { cx: x, cy: y, r: r * 3, fill: STAR, 'fill-opacity': 0.08 });
+    el('circle', { cx: x, cy: y, r, fill: STAR, 'fill-opacity': o });
+  }
+}
+
+// A gold constellation: unit-square points placed in a box.
+function figure(points, edges, box, opts = {}) {
+  const P = points.map(([x, y]) => [box.x + x * box.s, box.y + y * box.s]);
+  const g = el('g', { filter: 'url(#glow)' });
+  for (const [a, b] of edges) {
+    el('line', {
+      x1: P[a][0], y1: P[a][1], x2: P[b][0], y2: P[b][1],
+      stroke: GOLD, 'stroke-width': opts.line ?? 3, 'stroke-linecap': 'round',
+    }, g);
+  }
+  P.forEach(([x, y], i) => {
+    const r = (opts.star ?? 5) * (opts.bright?.includes(i) ? 1.35 : 1);
+    el('circle', { cx: x, cy: y, r: r * 2.6, fill: GOLD, 'fill-opacity': 0.16 });
+    el('circle', { cx: x, cy: y, r, fill: GOLD });
+  });
+  return P;
+}
+
+// Big Dipper, from the game's own shape library (src/shared/data/shapes.json).
+const DIPPER = [[0.594,0.507],[0.926,0.26],[1.0,0.466],[0.726,0.632],[0.38,0.541],[0.205,0.555],[0.0,0.74]];
+const DIPPER_EDGES = [[0,1],[0,3],[0,4],[1,2],[2,3],[4,5],[5,6]];
+
+if (kind === 'banner') {
+  // Desktop: Reddit shows a wide strip, so the figure sits in the middle band.
+  const box = { x: 1040, y: -40, s: 470 };
+  scatter(520, { x: 1000, y: 60, w: 560, h: 280 });
+  const P = figure(DIPPER, DIPPER_EDGES, box, { line: 3, star: 5.5, bright: [1, 4, 6] });
+  // A pale-gold dotted "near miss", the game's own hint, fading off one star.
+  el('line', { x1: P[6][0], y1: P[6][1], x2: P[6][0] - 150, y2: P[6][1] + 18,
+    stroke: GOLD, 'stroke-opacity': 0.4, 'stroke-width': 2.4, 'stroke-dasharray': '4 9', 'stroke-linecap': 'round' });
+} else if (kind === 'mobile') {
+  // Mobile: the app overlays the name at the bottom, keep the figure high and central.
+  const box = { x: 560, y: -70, s: 520 };
+  scatter(420, { x: 520, y: 40, w: 600, h: 300 });
+  const P = figure(DIPPER, DIPPER_EDGES, box, { line: 3.4, star: 6, bright: [1, 4, 6] });
+  el('line', { x1: P[6][0], y1: P[6][1], x2: P[6][0] - 160, y2: P[6][1] + 20,
+    stroke: GOLD, 'stroke-opacity': 0.4, 'stroke-width': 2.6, 'stroke-dasharray': '4 10', 'stroke-linecap': 'round' });
+} else {
+  // Icon: shown as a circle. A four-star constellation that draws an N, for Nebus.
+  scatter(70, { x: 90, y: 90, w: 332, h: 332 });
+  const N = [[0, 1], [0.08, 0], [0.86, 0.94], [1, 0.02]];
+  figure(N, [[0, 1], [1, 2], [2, 3]], { x: 130, y: 128, s: 256 }, { line: 9, star: 13, bright: [1, 3] });
+}
+</script>
+</body>
+</html>

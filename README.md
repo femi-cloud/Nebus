@@ -1,10 +1,14 @@
+<a href="https://www.reddit.com/r/Nebus/"><img src="docs/readme/hero.png" alt="Nebus, a daily constellation puzzle inside a Reddit post. Click to play on r/Nebus." width="100%"></a>
+
 # Nebus
 
-**A daily constellation puzzle that lives inside a Reddit post.**
+**A daily constellation puzzle that lives inside a Reddit post.** Play it on **[r/Nebus](https://www.reddit.com/r/Nebus/)**.
 
 Every day at midnight UTC, a new night sky appears on the subreddit. Somewhere among its stars hides one constellation. Find it, then trace its lines with your finger. Everyone gets the same sky, everyone gets one ranked try, and the comments become the day's scoreboard.
 
 Built with Devvit Web for Reddit's Game of the Day hackathon.
+
+<img src="docs/readme/how-it-plays.jpg" alt="Four phone screens: the daily sky in the Reddit feed, tracing the figure star to star with a near miss in pale gold, the result with today's ranking and misses histogram, and the See it tonight guide." width="100%">
 
 ## How to play
 
@@ -41,6 +45,29 @@ Built with Devvit Web for Reddit's Game of the Day hackathon.
 - **Self-contained.** Fonts and assets are served from the app, no external network calls. Sounds are generated with Web Audio.
 
 ## How it works
+
+```mermaid
+flowchart LR
+  subgraph Post["Reddit post"]
+    Feed["Feed preview<br/>splash.html, light SVG"]
+    Game["Game<br/>game.html, React + one canvas"]
+  end
+  subgraph Server["Devvit Web server"]
+    API["Hono API<br/>sky, start, segment, hint,<br/>result, share, join"]
+    Job["Hourly scheduler"]
+    Gen["Generator + solver<br/>exactly one solution"]
+  end
+  Redis[("Redis<br/>skies, runs, ranks, streaks")]
+  Reddit["Reddit API<br/>posts, comments, flairs"]
+
+  Feed -- "tap" --> Game
+  Feed -- "GET /api/sky" --> API
+  Game -- "each line, with a seq number" --> API
+  API <--> Redis
+  Job --> Gen --> Redis
+  Job -- "daily post + pinned digest" --> Reddit
+  API -- "share, flair, join" --> Reddit
+```
 
 | Part                    | Role                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
