@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compositeScore, toEdge } from '../../shared/api.ts';
-import type { Edge, PlayMode } from '../../shared/types.ts';
-import { fakeStore } from './fakes.ts';
+import type { PlayMode } from '../../shared/types.ts';
+import { fakeStore, missPair, playAll } from './fakes.ts';
 import {
   playSegment,
   readRun,
@@ -10,8 +10,8 @@ import {
   startRun,
   type Player,
 } from './run.ts';
-import { ensureSky, type SkyRecord } from './sky.ts';
-import { KEYS, type Store } from './store.ts';
+import { ensureSky } from './sky.ts';
+import { KEYS } from './store.ts';
 import { readUser } from './user.ts';
 
 const DAY = '2026-12-10';
@@ -27,33 +27,6 @@ const setup = async () => {
     mode,
   });
   return { ...fake, record, player };
-};
-
-/** A pair of stars that is not a segment of the solution. */
-const missPair = (record: SkyRecord): Edge => {
-  const solution = new Set(record.solution.map(([a, b]) => `${a}-${b}`));
-  const ids = record.sky.stars.map((star) => star.id).sort((a, b) => a - b);
-  for (const a of ids) {
-    for (const b of ids) {
-      if (a < b && !solution.has(`${a}-${b}`)) return [a, b];
-    }
-  }
-  throw new Error('no miss pair');
-};
-
-/** Plays the whole solution from seq `from`, one second per segment. */
-const playAll = async (
-  store: Store,
-  player: Player,
-  from: number,
-  t: number
-) => {
-  let last = null;
-  for (const [i, [a, b]] of player.record.solution.entries()) {
-    last = await playSegment(store, player, from + i, b, a, t + i * 1000);
-    assert.ok(last.ok);
-  }
-  return last;
 };
 
 void test('ranked start: today only, sets startedAt once, idempotent while playing', async () => {
@@ -173,8 +146,11 @@ void test('ranked win: finishedAt, stats:{date}, then RUN_FINISHED and ALREADY_P
   const restart = await startRun(store, ranked, true, T0 + 99_000);
   assert.equal(restart.ok ? null : restart.error, 'ALREADY_PLAYED');
 
-  assert.equal((await readUser(store, USER, 'alice')).seenTutorial, true);
-  assert.equal((await readUser(store, 't2_bob', 'bob')).seenTutorial, false);
+  assert.equal((await readUser(store, USER, 'alice', DAY)).seenTutorial, true);
+  assert.equal(
+    (await readUser(store, 't2_bob', 'bob', DAY)).seenTutorial,
+    false
+  );
 });
 
 void test('practice: archive allowed, fresh on every start, never in stats', async () => {
@@ -201,4 +177,21 @@ void test('practice: archive allowed, fresh on every start, never in stats', asy
   assert.equal(zsets.get(KEYS.stats(DAY)), undefined);
   // Ranked and practice runs are separate.
   assert.equal(await readRun(store, player('ranked')), null);
+});
+
+void test("practice on today's sky opens only after the ranked win", async () => {
+  const { store, player } = await setup();
+  const early = await startRun(store, player('practice'), true, T0);
+  assert.equal(early.ok ? null : early.error, 'NOT_FINISHED');
+  await startRun(store, player('ranked'), true, T0);
+  const playing = await startRun(store, player('practice'), true, T0);
+  assert.equal(playing.ok ? null : playing.error, 'NOT_FINISHED');
+
+  await playAll(store, player('ranked'), 1, T0 + 1000);
+  const after = await startRun(store, player('practice'), true, T0 + 99_000);
+  assert.ok(after.ok);
+  assert.equal(after.value.mode, 'practice');
+  // Another player's win does not open it for Alice.
+  const bob = await startRun(store, player('practice', 't2_bob'), true, T0);
+  assert.equal(bob.ok ? null : bob.error, 'NOT_FINISHED');
 });

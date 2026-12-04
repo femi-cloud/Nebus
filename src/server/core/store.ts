@@ -17,6 +17,9 @@ export type Store = {
   hSet(key: string, fieldValues: Record<string, string>): Promise<number>;
   zAdd(key: string, ...members: ZMember[]): Promise<number>;
   zRange(key: string, start: number, stop: number): Promise<ZMember[]>;
+  /** 0-based ascending rank, undefined if the member is absent. */
+  zRank(key: string, member: string): Promise<number | undefined>;
+  zCard(key: string): Promise<number>;
 };
 
 /** Redis keys (see the spec, "Données et endpoints"). */

@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import type {
+  ResultResponse,
   SegmentResponse,
   SkyResponse,
   StartResponse,
@@ -8,6 +9,7 @@ import type {
 import type { PlayMode } from '../../shared/types';
 import { isPlayMode, isRecord, isStarId } from '../core/guards';
 import { apiError } from '../core/http';
+import { getResult } from '../core/result';
 import { playSegment, readRun, startRun, type Player } from '../core/run';
 import { getSkyForPost, type SkyRecord } from '../core/sky';
 import { nextUtcMidnight, utcDay } from '../core/time';
@@ -75,7 +77,7 @@ api.get('/sky', async (c) => {
   const [rankedRun, practiceRun, user] = await Promise.all([
     ranked ? readRun(redis, ranked) : null,
     practice ? readRun(redis, practice) : null,
-    userId && username ? readUser(redis, userId, username) : null,
+    userId && username ? readUser(redis, userId, username, utcDay(now)) : null,
   ]);
 
   return c.json<SkyResponse>({
@@ -125,4 +127,17 @@ api.post('/segment', async (c) => {
   const outcome = await playSegment(redis, player, body.seq, a, b, Date.now());
   if (!outcome.ok) return apiError(outcome.error, outcome.message);
   return c.json<SegmentResponse>(outcome.value);
+});
+
+// GET /api/result?mode=ranked|practice: end screen of a won run (reveals the solution).
+api.get('/result', async (c) => {
+  if (!context.userId) return apiError('NOT_LOGGED_IN', 'Log in to play');
+  const mode: unknown = c.req.query('mode');
+  if (!isPlayMode(mode)) return badMode();
+  const player = await currentPlayer(mode);
+  if (player instanceof Response) return player;
+
+  const outcome = await getResult(redis, player, Date.now());
+  if (!outcome.ok) return apiError(outcome.error, outcome.message);
+  return c.json<ResultResponse>(outcome.value);
 });

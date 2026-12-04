@@ -17,7 +17,7 @@ import type {
 import { isRunState, isSegmentResponse, parseAs } from './guards.ts';
 import type { SkyRecord } from './sky.ts';
 import { KEYS, withLockWait, type Store } from './store.ts';
-import { markTutorialSeen } from './user.ts';
+import { markTutorialSeen, recordWin } from './user.ts';
 
 /** Success, or an ApiError code for the route to send. */
 export type Outcome<T> =
@@ -78,7 +78,8 @@ const freshRun = (
 
 /**
  * POST /api/start. Ranked: only on today's sky, once per day, idempotent while playing.
- * Practice: always a fresh run, replacing the previous one and its stored answers.
+ * Practice: always a fresh run, replacing the previous one and its stored answers;
+ * free on past skies, after the ranked win on today's sky (NOT_FINISHED otherwise).
  */
 export const startRun = async (
   store: Store,
@@ -88,6 +89,16 @@ export const startRun = async (
 ): Promise<Outcome<RunState>> => {
   if (player.mode === 'ranked' && !isToday) {
     return fail('NOT_TODAY', 'Ranked play is only open on the sky of the day');
+  }
+  if (player.mode === 'practice' && isToday) {
+    // Practice reveals the solution: on today's sky, only after the ranked win.
+    const ranked = await readRun(store, { ...player, mode: 'ranked' });
+    if (ranked?.status !== 'won') {
+      return fail(
+        'NOT_FINISHED',
+        "Practice on today's sky opens after the ranked win"
+      );
+    }
   }
   const key = runKey(player);
   return withLockWait(store, lockName(player), async () => {
@@ -162,7 +173,8 @@ export const nextSegment = (
 
 /**
  * POST /api/segment. A seq already processed returns its stored answer and counts
- * nothing (invariant 4). A ranked win enters stats:{date} with its composite score.
+ * nothing (invariant 4). A ranked win enters stats:{date} with its composite score
+ * and updates the streak.
  */
 export const playSegment = async (
   store: Store,
@@ -197,6 +209,8 @@ export const playSegment = async (
           member: player.userId,
           score: compositeScore(runStats(next)),
         });
+        // Idempotent per date too, so it also stays before saving the run.
+        await recordWin(store, player.userId, player.record.date);
       }
       await store.hSet(key, {
         state: JSON.stringify(next),

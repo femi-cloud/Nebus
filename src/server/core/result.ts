@@ -1,0 +1,77 @@
+// GET /api/result: the end screen of a won run. No @devvit import.
+import type { ResultResponse, SkyTeaser } from '../../shared/api.ts';
+import { buildShareText } from '../../shared/api.ts';
+import { nextDay } from './post.ts';
+import { readRun, runStats, type Outcome, type Player } from './run.ts';
+import { readSky } from './sky.ts';
+import { dayRank, missHistogram } from './stats.ts';
+import { KEYS, type Store } from './store.ts';
+import { nextUtcMidnight, utcDay } from './time.ts';
+import { readUser } from './user.ts';
+
+/** Field of the ranked run hash holding the share comment id (set by POST /api/share). */
+export const SHARED_FIELD = 'sharedCommentId';
+
+/** Figure size and difficulty of the next daily sky, null if not generated yet. */
+const tomorrowTeaser = async (
+  store: Store,
+  now: number
+): Promise<SkyTeaser | null> => {
+  const next = await readSky(store, nextDay(utcDay(now)));
+  return next
+    ? { starCount: next.sky.shape.starCount, difficulty: next.sky.difficulty }
+    : null;
+};
+
+/** The result of a won run. Reveals the solution, so NOT_FINISHED until the win. */
+export const getResult = async (
+  store: Store,
+  player: Player,
+  now: number
+): Promise<Outcome<ResultResponse>> => {
+  const run = await readRun(store, player);
+  if (run?.status !== 'won') {
+    return { ok: false, error: 'NOT_FINISHED', message: 'Solve the sky first' };
+  }
+  const { record, userId, mode } = player;
+  const { sky } = record;
+  const stats = runStats(run);
+  const ranked = mode === 'ranked';
+
+  const [user, rank, histogram, sharedId, tomorrow] = await Promise.all([
+    readUser(store, userId, '', utcDay(now)),
+    ranked ? dayRank(store, record.date, userId) : null,
+    ranked ? missHistogram(store, record.date) : null,
+    ranked
+      ? store.hGet(KEYS.ranked(record.date, userId), SHARED_FIELD)
+      : undefined,
+    tomorrowTeaser(store, now),
+  ]);
+
+  return {
+    ok: true,
+    value: {
+      date: record.date,
+      number: sky.number,
+      mode,
+      difficulty: sky.difficulty,
+      shapeName: sky.shape.name,
+      credit: sky.shape.credit,
+      fact: record.fact,
+      solution: record.solution,
+      stats,
+      rank,
+      streak: user.streak,
+      bestStreak: user.bestStreak,
+      flair: null, // phase 6
+      shareText: ranked
+        ? buildShareText(sky.number, sky.shape.name, sky.difficulty, stats)
+        : null,
+      shared: Boolean(sharedId),
+      showJoin: !user.joined,
+      nextSkyAt: nextUtcMidnight(now),
+      missHistogram: histogram,
+      tomorrow,
+    },
+  };
+};

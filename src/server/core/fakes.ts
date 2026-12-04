@@ -1,6 +1,9 @@
 // Test doubles for the core: an in-memory Redis (Store) and a fake submitCustomPost.
-import type { DateKey } from '../../shared/types.ts';
+import assert from 'node:assert/strict';
+import type { DateKey, Edge } from '../../shared/types.ts';
 import type { SubmitPost } from './post.ts';
+import { playSegment, type Player } from './run.ts';
+import type { SkyRecord } from './sky.ts';
 import type { Store, ZMember } from './store.ts';
 
 /** In-memory Redis with the Store subset, plus call counters. */
@@ -52,6 +55,16 @@ export const fakeStore = () => {
         .sort((a, b) => a.score - b.score);
       return sorted.slice(start, stop === -1 ? undefined : stop + 1);
     },
+    zRank: async (key, member) => {
+      const zset = zsets.get(key);
+      const score = zset?.get(member);
+      if (!zset || score === undefined) return undefined;
+      // Redis order: by score, then by member for equal scores.
+      return [...zset].filter(
+        ([m, s]) => s < score || (s === score && m < member)
+      ).length;
+    },
+    zCard: async (key) => zsets.get(key)?.size ?? 0,
   };
   return { store, strings, hashes, zsets, calls };
 };
@@ -64,4 +77,31 @@ export const fakeSubmit = () => {
     return { id: `t3_${posts.length}` };
   };
   return { submit, posts };
+};
+
+/** A pair of stars that is not a segment of the solution. */
+export const missPair = (record: SkyRecord): Edge => {
+  const solution = new Set(record.solution.map(([a, b]) => `${a}-${b}`));
+  const ids = record.sky.stars.map((star) => star.id).sort((a, b) => a - b);
+  for (const a of ids) {
+    for (const b of ids) {
+      if (a < b && !solution.has(`${a}-${b}`)) return [a, b];
+    }
+  }
+  throw new Error('no miss pair');
+};
+
+/** Plays the whole solution from seq `from`, one second per segment. */
+export const playAll = async (
+  store: Store,
+  player: Player,
+  from: number,
+  t: number
+) => {
+  let last = null;
+  for (const [i, [a, b]] of player.record.solution.entries()) {
+    last = await playSegment(store, player, from + i, b, a, t + i * 1000);
+    assert.ok(last.ok);
+  }
+  return last;
 };
