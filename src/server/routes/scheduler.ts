@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { redis } from '@devvit/web/server';
 import { publishDaily } from '../core/post';
-import { submitPost } from './reddit';
+import { postDigest, submitPost } from './reddit';
 
 export const scheduler = new Hono();
 
@@ -12,7 +12,7 @@ export const scheduler = new Hono();
  */
 scheduler.post('/daily-sky', async (c) => {
   try {
-    const post = await publishDaily(redis, submitPost, Date.now());
+    const post = await publishDaily(redis, submitPost, Date.now(), postDigest);
     console.log(
       `daily-sky: ${post.date} post ${post.postId} (${post.created ? 'created' : 'already there'})`
     );

@@ -3,7 +3,7 @@ import type { OnAppInstallRequest, TriggerResponse } from '@devvit/web/shared';
 import { context, redis } from '@devvit/web/server';
 import { publishDaily } from '../core/post';
 import { ensureSalt } from '../core/sky';
-import { submitPost } from './reddit';
+import { postDigest, submitPost } from './reddit';
 
 export const triggers = new Hono();
 
@@ -12,7 +12,7 @@ triggers.post('/on-app-install', async (c) => {
   try {
     const input = await c.req.json<OnAppInstallRequest>();
     await ensureSalt(redis);
-    const post = await publishDaily(redis, submitPost, Date.now());
+    const post = await publishDaily(redis, submitPost, Date.now(), postDigest);
     return c.json<TriggerResponse>(
       {
         status: 'success',

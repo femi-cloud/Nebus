@@ -4,7 +4,7 @@ import { context, redis } from '@devvit/web/server';
 import { nextDay, publishDaily } from '../core/post';
 import { regenerateSky } from '../core/sky';
 import { utcDay } from '../core/time';
-import { submitPost } from './reddit';
+import { postDigest, submitPost } from './reddit';
 
 export const menu = new Hono();
 
@@ -12,7 +12,7 @@ export const menu = new Hono();
 // Same as the daily job: opens today's post, creating it only if it does not exist yet.
 menu.post('/create-post', async (c) => {
   try {
-    const post = await publishDaily(redis, submitPost, Date.now());
+    const post = await publishDaily(redis, submitPost, Date.now(), postDigest);
     return c.json<UiResponse>(
       {
         showToast: post.created
