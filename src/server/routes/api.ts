@@ -14,18 +14,10 @@ import { isPlayMode, isRecord, isStarId } from '../core/guards';
 import { apiError } from '../core/http';
 import { grantFlair } from '../core/flair';
 import { getResult } from '../core/result';
-import {
-  playSegment,
-  readRun,
-  startRun,
-  takeHint,
-  type Player,
-} from '../core/run';
+import { playSegment, startRun, takeHint, type Player } from '../core/run';
 import { joinSubreddit, shareResult } from '../core/share';
-import { getSkyForPost, type SkyRecord } from '../core/sky';
-import { dayPulse } from '../core/stats';
-import { nextUtcMidnight, utcDay } from '../core/time';
-import { readUser } from '../core/user';
+import { getSkyForPost, isTodaySky, type SkyRecord } from '../core/sky';
+import { buildSkyResponse } from '../core/skyResponse';
 
 export const api = new Hono();
 
@@ -86,29 +78,9 @@ api.get('/sky', async (c) => {
   if (record instanceof Response) return record;
   const { userId } = context;
   const username = userId ? await reddit.getCurrentUsername() : undefined;
-  const now = Date.now();
-
-  const player = (mode: PlayMode): Player | null =>
-    userId ? { record, userId, mode } : null;
-  const ranked = player('ranked');
-  const practice = player('practice');
-  const [rankedRun, practiceRun, user, today] = await Promise.all([
-    ranked ? readRun(redis, ranked) : null,
-    practice ? readRun(redis, practice) : null,
-    userId && username ? readUser(redis, userId, username, utcDay(now)) : null,
-    dayPulse(redis, utcDay(now)),
-  ]);
-
-  return c.json<SkyResponse>({
-    sky: record.sky,
-    isToday: record.sky.date === utcDay(now),
-    rankedRun,
-    practiceRun,
-    user,
-    nextSkyAt: nextUtcMidnight(now),
-    serverNow: now,
-    today,
-  });
+  return c.json<SkyResponse>(
+    await buildSkyResponse(redis, record, userId, username, Date.now())
+  );
 });
 
 // POST /api/start { mode }: sets startedAt server side (invariant 2).
@@ -120,7 +92,7 @@ api.post('/start', async (c) => {
   if (player instanceof Response) return player;
 
   const now = Date.now();
-  const isToday = player.record.sky.date === utcDay(now);
+  const isToday = isTodaySky(player.record, now);
   const outcome = await startRun(redis, player, isToday, now);
   if (!outcome.ok) return apiError(outcome.error, outcome.message);
   return c.json<StartResponse>({ run: outcome.value, serverNow: now });

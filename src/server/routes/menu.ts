@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context, redis } from '@devvit/web/server';
-import { nextDay, publishDaily } from '../core/post';
+import { createDemoPost, nextDay, publishDaily } from '../core/post';
 import { regenerateSky } from '../core/sky';
 import { utcDay } from '../core/time';
 import { postDigest, submitPost } from './reddit';
@@ -44,6 +44,27 @@ menu.post('/regenerate-tomorrow', async (c) => {
     console.error('regenerate-tomorrow menu failed:', error);
     return c.json<UiResponse>(
       { showToast: `Could not regenerate the sky of ${date}` },
+      400
+    );
+  }
+});
+
+// Posts a demo sky (Demo Tour): the shared demo sky, practice only, never ranked.
+// A new post on every use.
+menu.post('/create-demo-post', async (c) => {
+  try {
+    const { postId } = await createDemoPost(redis, submitPost, Date.now());
+    return c.json<UiResponse>(
+      {
+        showToast: 'Demo sky posted',
+        navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${postId}`,
+      },
+      200
+    );
+  } catch (error) {
+    console.error('create-demo-post menu failed:', error);
+    return c.json<UiResponse>(
+      { showToast: 'Could not post the demo sky' },
       400
     );
   }

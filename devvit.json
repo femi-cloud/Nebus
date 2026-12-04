@@ -32,6 +32,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/regenerate-tomorrow"
+      },
+      {
+        "label": "Post a Nebus demo sky",
+        "description": "Practice-only sky with the guided Demo Tour, never ranked",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/create-demo-post"
       }
     ]
   },

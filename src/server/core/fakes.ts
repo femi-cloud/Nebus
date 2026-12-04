@@ -77,7 +77,7 @@ export const fakeStore = () => {
 export const fakeSubmit = () => {
   const posts: { title: string; date: DateKey }[] = [];
   const submit: SubmitPost = async ({ title, postData }) => {
-    posts.push({ title, date: postData.date });
+    posts.push({ title, date: 'date' in postData ? postData.date : 'demo' });
     return { id: `t3_${posts.length}` };
   };
   return { submit, posts };

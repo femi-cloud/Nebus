@@ -14,6 +14,8 @@ import {
   pickShape,
 } from '../generator/difficulty.ts';
 import { generateSky } from '../generator/generate.ts';
+import { createRng, seedFrom } from '../generator/rng.ts';
+import { SHAPES } from '../generator/shapes.ts';
 import {
   isDifficulty,
   isEdgeList,
@@ -24,8 +26,16 @@ import {
 import { KEYS, withLock, type Store } from './store.ts';
 import { utcDay } from './time.ts';
 
+/** Storage id of the demo sky (sky:demo). Never a date: no daily code path can reach it. */
+export const DEMO_SKY_ID = 'demo';
+
 /** What the server knows about a sky. Only `sky` is sent before the win. */
 export type SkyRecord = {
+  /** Storage id: the UTC day for a daily sky, DEMO_SKY_ID for the demo sky. Run keys use it. */
+  id: string;
+  /** True for the demo sky: practice only, its solution is public (Demo Tour). */
+  demo: boolean;
+  /** Calendar day shown with the sky (sky.date). For the demo: the day it was generated. */
   date: DateKey;
   sky: SkyPublic;
   /** The figure's segments, as sky star ids. Server-side only until the win. */
@@ -65,32 +75,32 @@ const readNumber = (raw: string | undefined, what: string): number => {
   return n;
 };
 
-/** The stored sky of a day, or null if it was never generated. */
+/** The stored sky of a day (or DEMO_SKY_ID), or null if it was never generated. */
 export const readSky = async (
   store: Store,
-  date: DateKey
+  id: string
 ): Promise<SkyRecord | null> => {
-  const h = await store.hGetAll(KEYS.sky(date));
+  const h = await store.hGetAll(KEYS.sky(id));
   if (!h.sky) return null;
-  const level = readNumber(h.level, `sky:${date} level`);
-  if (!isDifficulty(level)) throw new Error(`Corrupt sky:${date} level`);
+  const level = readNumber(h.level, `sky:${id} level`);
+  if (!isDifficulty(level)) throw new Error(`Corrupt sky:${id} level`);
+  const sky = parseAs(h.sky, isSkyPublic, `sky:${id} sky`);
   return {
-    date,
-    sky: parseAs(h.sky, isSkyPublic, `sky:${date} sky`),
-    solution: parseAs(h.solution, isEdgeList, `sky:${date} solution`),
+    id,
+    demo: id === DEMO_SKY_ID,
+    date: sky.date,
+    sky,
+    solution: parseAs(h.solution, isEdgeList, `sky:${id} solution`),
     figureStarIds: parseAs(
       h.figureStarIds,
       isStarIdList,
-      `sky:${date} figureStarIds`
+      `sky:${id} figureStarIds`
     ),
     shapeId: h.shapeId ?? '',
     fact: h.fact ? h.fact : null,
     level,
-    difficultyScore: readNumber(
-      h.difficultyScore,
-      `sky:${date} difficultyScore`
-    ),
-    nearMatches: readNumber(h.nearMatches, `sky:${date} nearMatches`),
+    difficultyScore: readNumber(h.difficultyScore, `sky:${id} difficultyScore`),
+    nearMatches: readNumber(h.nearMatches, `sky:${id} nearMatches`),
     postId: h.postId ? h.postId : null,
   };
 };
@@ -99,6 +109,20 @@ export const readSky = async (
 const shapeUsage = async (store: Store): Promise<Map<string, DateKey>> => {
   const members = await store.zRange(KEYS.shapesUsed, 0, -1);
   return new Map(members.map(({ member, score }) => [member, utcDay(score)]));
+};
+
+/** One HSET: all fields appear together. readSky treats a hash without `sky` as absent. */
+const storeRecord = async (store: Store, record: SkyRecord): Promise<void> => {
+  await store.hSet(KEYS.sky(record.id), {
+    solution: JSON.stringify(record.solution),
+    figureStarIds: JSON.stringify(record.figureStarIds),
+    shapeId: record.shapeId,
+    fact: record.fact ?? '',
+    level: String(record.level),
+    difficultyScore: String(record.difficultyScore),
+    nearMatches: String(record.nearMatches),
+    sky: JSON.stringify(record.sky),
+  });
 };
 
 const generateAndStore = async (
@@ -110,6 +134,8 @@ const generateAndStore = async (
   const shape = pickShape(date, level, await shapeUsage(store), salt);
   const generated = generateSky({ date, shape, level, salt });
   const record: SkyRecord = {
+    id: date,
+    demo: false,
     date,
     sky: {
       date,
@@ -127,17 +153,7 @@ const generateAndStore = async (
     nearMatches: generated.nearMatches,
     postId: null,
   };
-  // One HSET: all fields appear together. readSky treats a hash without `sky` as absent.
-  await store.hSet(KEYS.sky(date), {
-    solution: JSON.stringify(record.solution),
-    figureStarIds: JSON.stringify(record.figureStarIds),
-    shapeId: record.shapeId,
-    fact: record.fact ?? '',
-    level: String(level),
-    difficultyScore: String(record.difficultyScore),
-    nearMatches: String(record.nearMatches),
-    sky: JSON.stringify(record.sky),
-  });
+  await storeRecord(store, record);
   await store.zAdd(KEYS.shapesUsed, {
     member: shape.id,
     score: Date.parse(`${date}T00:00:00Z`),
@@ -151,26 +167,80 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * The sky of a day, generated and stored on first use. Idempotent and safe under
  * concurrent calls: one caller generates, the others wait for its result.
  */
-export const ensureSky = async (
+export const ensureSky = (store: Store, date: DateKey): Promise<SkyRecord> =>
+  ensureStored(store, date, () => generateAndStore(store, date));
+
+/** Reads sky:{id}, or makes it under the lock sky:{id} while the other callers wait. */
+const ensureStored = async (
   store: Store,
-  date: DateKey
+  id: string,
+  make: () => Promise<SkyRecord>
 ): Promise<SkyRecord> => {
-  const existing = await readSky(store, date);
+  const existing = await readSky(store, id);
   if (existing) return existing;
-  const made = await withLock(store, `sky:${date}`, async () => {
+  const made = await withLock(store, `sky:${id}`, async () => {
     // Another caller may have finished between our read and our lock.
-    return (
-      (await readSky(store, date)) ?? (await generateAndStore(store, date))
-    );
+    return (await readSky(store, id)) ?? (await make());
   });
   if (made) return made;
   for (let i = 0; i < 40; i++) {
     await sleep(250);
-    const ready = await readSky(store, date);
+    const ready = await readSky(store, id);
     if (ready) return ready;
   }
-  throw new Error(`Timed out waiting for sky:${date}`);
+  throw new Error(`Timed out waiting for sky:${id}`);
 };
+
+/** Shapes of the demo sky: small enough for a guided first game. */
+export const DEMO_MIN_STARS = 5;
+export const DEMO_MAX_STARS = 7;
+
+/**
+ * The demo sky (sky:demo), made once: its own seed ("demo" + salt), level 1, a shape
+ * of 5 to 7 stars. Never tied to a calendar day and never in shapes:used, so it is
+ * never a daily sky and never sends a daily solution early. Shown as "Nebus #0".
+ */
+export const ensureDemoSky = (store: Store, now: number): Promise<SkyRecord> =>
+  ensureStored(store, DEMO_SKY_ID, async () => {
+    const salt = await ensureSalt(store);
+    const candidates = SHAPES.filter(
+      (shape) =>
+        shape.points.length >= DEMO_MIN_STARS &&
+        shape.points.length <= DEMO_MAX_STARS
+    ).sort((a, b) => a.id.localeCompare(b.id));
+    const shape = createRng(seedFrom(`${DEMO_SKY_ID}:shape:${salt}`)).pick(
+      candidates
+    );
+    const level = 1;
+    const generated = generateSky({ date: DEMO_SKY_ID, shape, level, salt });
+    const date = utcDay(now);
+    const record: SkyRecord = {
+      id: DEMO_SKY_ID,
+      demo: true,
+      date,
+      sky: {
+        date,
+        number: 0,
+        difficulty: level,
+        stars: generated.stars,
+        shape: generated.preview,
+      },
+      solution: generated.solution,
+      figureStarIds: generated.figureStarIds,
+      shapeId: shape.id,
+      fact: shape.fact,
+      level,
+      difficultyScore: generated.difficultyScore,
+      nearMatches: generated.nearMatches,
+      postId: null,
+    };
+    await storeRecord(store, record);
+    return record;
+  });
+
+/** Ranked play is open: the sky of the current UTC day, never the demo. */
+export const isTodaySky = (record: SkyRecord, now: number): boolean =>
+  !record.demo && record.sky.date === utcDay(now);
 
 export type Regenerated =
   { ok: true; record: SkyRecord } | { ok: false; reason: 'HAS_POST' | 'BUSY' };

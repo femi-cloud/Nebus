@@ -29,8 +29,10 @@ export const KEYS = {
   salt: 'app:salt',
   /** Hash: the sky of a UTC day (public part, solution, shape, post id). */
   sky: (date: string) => `sky:${date}`,
-  /** String: UTC day of the sky shown by a post. */
+  /** String: storage id of the sky shown by a post (a UTC day, or 'demo'). */
   skyOfPost: (postId: string) => `sky:post:${postId}`,
+  /** String '1' on demo posts (Demo Tour). */
+  demoPost: (postId: string) => `demo:post:${postId}`,
   /** Sorted set: shapeId, score = epoch ms of the day it was last used. */
   shapesUsed: 'shapes:used',
   /** Short-lived lock, so two callers never generate or post the same day twice. */

@@ -38,7 +38,8 @@ export const getResult = async (
   const { record, userId, mode } = player;
   const { sky } = record;
   const stats = runStats(run);
-  const ranked = mode === 'ranked';
+  // A demo post never has a ranked run (NOT_TODAY), and shows no standings at all.
+  const ranked = mode === 'ranked' && !record.demo;
   const observe = observeFor(sky.shape.id, now);
 
   const [user, rank, histogram, sharedId, flair, tomorrow] = await Promise.all([
@@ -46,10 +47,10 @@ export const getResult = async (
     ranked ? dayRank(store, record.date, userId) : null,
     ranked ? missHistogram(store, record.date) : null,
     ranked
-      ? store.hGet(KEYS.ranked(record.date, userId), SHARED_FIELD)
+      ? store.hGet(KEYS.ranked(record.id, userId), SHARED_FIELD)
       : undefined,
     ranked ? flairOfWin(store, userId, record.date) : null,
-    tomorrowTeaser(store, now),
+    record.demo ? null : tomorrowTeaser(store, now),
   ]);
 
   return {
@@ -66,8 +67,8 @@ export const getResult = async (
       solution: record.solution,
       stats,
       rank,
-      streak: user.streak,
-      bestStreak: user.bestStreak,
+      streak: record.demo ? 0 : user.streak,
+      bestStreak: record.demo ? 0 : user.bestStreak,
       flair,
       shareText: ranked
         ? buildShareText(sky.number, sky.shape.name, sky.difficulty, stats)

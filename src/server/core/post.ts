@@ -1,14 +1,14 @@
 // The daily post. No @devvit import: callers pass the Redis client and a submit function.
 import type { DateKey } from '../../shared/types.ts';
 import { postDailyDigest, type PostDigest } from './digest.ts';
-import { ensureSky } from './sky.ts';
+import { DEMO_SKY_ID, ensureDemoSky, ensureSky } from './sky.ts';
 import { KEYS, withLock, type Store } from './store.ts';
 import { utcDay } from './time.ts';
 
-/** reddit.submitCustomPost, reduced to what we use. */
+/** reddit.submitCustomPost, reduced to what we use. postData is not read by the client. */
 export type SubmitPost = (options: {
   title: string;
-  postData: { date: DateKey };
+  postData: { date: DateKey } | { demo: true };
 }) => Promise<{ id: string }>;
 
 export type DailyPost = { date: DateKey; postId: string; created: boolean };
@@ -46,6 +46,27 @@ export const createDailyPost = async (
     if (postId) return { date, postId, created: false };
   }
   throw new Error(`Timed out waiting for the post of ${date}`);
+};
+
+export const DEMO_POST_TITLE = 'Nebus · Demo sky';
+
+/**
+ * A demo post (moderator menu): shows the shared demo sky, practice only, with its
+ * solution sent for the Demo Tour. A new post on every call.
+ */
+export const createDemoPost = async (
+  store: Store,
+  submit: SubmitPost,
+  now: number
+): Promise<{ postId: string }> => {
+  await ensureDemoSky(store, now);
+  const post = await submit({
+    title: DEMO_POST_TITLE,
+    postData: { demo: true },
+  });
+  await store.set(KEYS.skyOfPost(post.id), DEMO_SKY_ID);
+  await store.set(KEYS.demoPost(post.id), '1');
+  return { postId: post.id };
 };
 
 /** UTC day before `date`. */

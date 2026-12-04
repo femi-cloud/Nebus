@@ -38,8 +38,8 @@ export type Player = { record: SkyRecord; userId: string; mode: PlayMode };
 
 export const runKey = ({ record, userId, mode }: Player): string =>
   mode === 'ranked'
-    ? KEYS.ranked(record.date, userId)
-    : KEYS.practice(record.date, userId);
+    ? KEYS.ranked(record.id, userId)
+    : KEYS.practice(record.id, userId);
 
 /** Runs `work` alone on this run: one request at a time per player and mode. */
 export const withRunLock = <T>(
