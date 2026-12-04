@@ -96,8 +96,8 @@ En playtest, l'app n'est pas approuvée : un `runAs: 'USER'` fait par un autre c
 
 | #   | Test                                        | Attendu                                                    | OK  |
 | --- | ------------------------------------------- | ---------------------------------------------------------- | --- |
-| 8.1 | Ciel de 54 étoiles (samedi ou dimanche)     | Lisible, pas l'effet "grille". Sinon on baisse à 50        |     |
-| 8.2 | Étoiles à 12 unités du bord                 | Faciles à toucher au doigt sur mobile                      |     |
+| 8.1 | Ciel de 46 étoiles (niveau 4)               | Lisible, et on ne spamme plus pour trouver la forme        |     |
+| 8.2 | Étoiles près du bord (marge de 24 unités)   | Faciles à toucher au doigt sur mobile                      |     |
 | 8.3 | Réduire les animations (réglage du système) | Pas de scintillement ni de pulsation, le jeu reste jouable |     |
 | 8.4 | Lecteur d'écran sur Result                  | Les boutons et l'histogramme sont annoncés                 |     |
 | 8.5 | Petit téléphone (largeur 360 px)            | Rien ne déborde, cibles d'au moins 44 px                   |     |
