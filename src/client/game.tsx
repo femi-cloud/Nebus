@@ -1,8 +1,9 @@
 import './index.css';
 
-import { StrictMode, type ReactNode } from 'react';
+import { StrictMode, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showLoginPrompt } from '@devvit/web/client';
+import { SoundOffIcon, SoundOnIcon } from './components/Icons';
 import { ProgressBar } from './components/ProgressBar';
 import { ResultCard } from './components/ResultCard';
 import { SkyCanvas } from './components/SkyCanvas';
@@ -10,6 +11,7 @@ import { ShapeGlyph } from './components/ShapeGlyph';
 import { TopBar } from './components/TopBar';
 import { TutorialScreen } from './components/TutorialScreen';
 import { BLITZ_MS, useSky, type SkyGame } from './hooks/useSky';
+import type { FigureGhost } from './lib/drawSky';
 
 function login(): void {
   try {
@@ -84,6 +86,10 @@ function StatusLine({ game }: { game: SkyGame }) {
     content = 'Blitz: 90 seconds. The clock starts on your first touch.';
   } else if (game.showTutorial) {
     content = 'Drag to the next star of the figure';
+  } else if (game.stuck && game.hints.length === 0) {
+    content = 'Stuck? A hint lights up a quarter of the sky';
+  } else if (game.stuck) {
+    content = 'Still stuck? A second hint makes one figure star pulse';
   } else if (level2) {
     content = 'Hint: one star of the figure is pulsing';
   } else if (level1 && level1.level === 1) {
@@ -101,9 +107,21 @@ function StatusLine({ game }: { game: SkyGame }) {
 }
 
 function PlayScreen({ game }: { game: SkyGame }) {
+  const [ghost, setGhost] = useState<FigureGhost | null>(null);
   const sky = game.sky;
   if (!sky) return null;
   const playing = game.run?.status === 'playing';
+  const span = sky.shape.span;
+  const showScale =
+    span !== undefined && span > 0
+      ? () =>
+          setGhost({
+            points: sky.shape.points,
+            edges: sky.shape.edges,
+            span,
+            at: performance.now(),
+          })
+      : null;
 
   return (
     <main className="mx-auto flex h-full w-full max-w-md flex-col gap-3 px-3 pb-4 pt-3">
@@ -127,6 +145,8 @@ function PlayScreen({ game }: { game: SkyGame }) {
         hintDisabled={!playing || game.phase !== 'play'}
         hintLoading={game.busy === 'hint'}
         onHint={() => void game.actions.requestHint()}
+        hintNudge={game.stuck}
+        onShowScale={showScale}
         startedAt={game.run?.startedAt ?? null}
         finishedAt={game.run?.finishedAt ?? null}
         clockOffset={game.clockOffset}
@@ -141,6 +161,7 @@ function PlayScreen({ game }: { game: SkyGame }) {
           misses={game.missFlashes}
           hints={game.hints}
           finaleAt={game.finaleAt}
+          ghost={ghost}
           reducedMotion={game.reducedMotion}
           interactive={game.phase === 'play'}
           onTouch={game.actions.touch}
@@ -160,7 +181,24 @@ function PlayScreen({ game }: { game: SkyGame }) {
       </div>
 
       <StatusLine game={game} />
-      <ProgressBar found={game.foundEdges.length} total={game.totalEdges} />
+      <div className="flex items-center gap-2">
+        <div className="flex-1">
+          <ProgressBar found={game.foundEdges.length} total={game.totalEdges} />
+        </div>
+        <button
+          type="button"
+          onClick={game.actions.toggleSound}
+          aria-label={game.soundOn ? 'Mute sounds' : 'Turn sounds on'}
+          aria-pressed={game.soundOn}
+          className="-my-3 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-haze transition-colors hover:text-starlight"
+        >
+          {game.soundOn ? (
+            <SoundOnIcon size={18} />
+          ) : (
+            <SoundOffIcon size={18} />
+          )}
+        </button>
+      </div>
     </main>
   );
 }

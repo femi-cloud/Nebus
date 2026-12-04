@@ -40,7 +40,7 @@ export function useTutorial() {
       setLastWasMiss(true);
       setMissFlashes((list) => [
         ...list,
-        { id, edge: toEdge(a, b), at: performance.now() },
+        { id, edge: toEdge(a, b), at: performance.now(), near: false },
       ]);
       window.setTimeout(
         () => setMissFlashes((list) => list.filter((m) => m.id !== id)),

@@ -69,6 +69,20 @@ export const CheckIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const SoundOnIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3z" />
+    <path d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10" />
+  </Icon>
+);
+
+export const SoundOffIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3z" />
+    <path d="m15.5 9.5 5 5M20.5 9.5l-5 5" />
+  </Icon>
+);
+
 export const ReplayIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />

@@ -102,11 +102,39 @@ body {
   animation: nebus-fade-in 360ms ease-out both;
 }
 
+/* Hint button when the player is stuck: a soft gold halo that breathes. */
+@keyframes nebus-nudge {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(242 196 109 / 0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(242 196 109 / 0.22);
+  }
+}
+
+@utility animate-nudge {
+  animation: nebus-nudge 1.8s ease-in-out infinite;
+}
+
+/* Result: the solved figure draws itself, line after line (see ShapeGlyph). */
+@keyframes nebus-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    /* Without this, infinite animations would flicker at 1 ms. */
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
 }

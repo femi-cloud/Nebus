@@ -202,6 +202,7 @@ function buildSky(date: DateKey): MockSky {
         edges: FIGURE_EDGES,
         orientation: 'sky',
         credit: { kind: 'real' },
+        span: Math.round(size),
       },
     },
     solution,
@@ -338,6 +339,7 @@ function handleSky(sky: MockSky, db: MockDb): SkyResponse {
     user: GUEST ? null : db.user,
     nextSkyAt: nextMidnightUtc(),
     serverNow: Date.now(),
+    today: { players: 37, medianMs: 161_000 },
   };
 }
 
@@ -416,7 +418,15 @@ function handleSegment(
     }
   }
 
-  const response: SegmentResponse = { result, edge, run: structuredClone(run) };
+  const response: SegmentResponse = {
+    result,
+    edge,
+    run: structuredClone(run),
+    ...(result === 'miss' && {
+      nearMiss:
+        sky.figureIds.includes(edge[0]) || sky.figureIds.includes(edge[1]),
+    }),
+  };
   slotRun.responses[body.seq] = response;
   return response;
 }

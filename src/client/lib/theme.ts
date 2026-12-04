@@ -13,5 +13,14 @@ export const COLORS = {
 /** Duration of the dashed miss segment before it disappears. */
 export const MISS_FADE_MS = 600;
 
+/** Near miss (one star belongs to the figure): pale gold, stays a little longer. */
+export const NEAR_MISS_FADE_MS = 1200;
+
+/** No line found for this long: the hint button starts to pulse. */
+export const STUCK_AFTER_MS = 40_000;
+
+/** How long the true-scale outline of the figure stays on the sky. */
+export const GHOST_MS = 2600;
+
 /** Delay between two lines lighting up in the finale. */
 export const FINALE_STEP_MS = 80;

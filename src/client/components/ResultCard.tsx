@@ -87,6 +87,8 @@ export function ResultCard(props: ResultCardProps) {
   const ranked = result.mode === 'ranked';
   const credit = creditLine(result);
   const rank = rankLine(result);
+  const flawless = result.stats.misses === 0 && result.stats.hints === 0;
+  const revealDelay = figure.edges.length * 140 + 300;
 
   return (
     <main className="mx-auto flex min-h-full w-full max-w-md flex-col items-center gap-5 px-4 py-6 animate-fade-in">
@@ -101,16 +103,29 @@ export function ResultCard(props: ResultCardProps) {
           edges={figure.edges}
           size={168}
           tone="gold"
+          animate
         />
-        <h1 className="text-center font-display text-3xl font-semibold leading-tight text-starlight">
-          {result.shapeName}
-        </h1>
-        {credit && <p className="text-xs text-haze">{credit}</p>}
-        {result.fact && (
-          <p className="max-w-xs text-center text-sm leading-relaxed text-haze">
-            {result.fact}
-          </p>
-        )}
+        {/* Name and story appear once the figure has drawn itself, like a star chart. */}
+        <div
+          className="flex flex-col items-center gap-3 animate-fade-in"
+          style={{ animationDelay: `${revealDelay}ms` }}
+        >
+          <h1 className="text-center font-display text-3xl font-semibold leading-tight text-starlight">
+            {result.shapeName}
+          </h1>
+          {flawless && (
+            <p className="label flex items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1 text-[13px] text-gold">
+              <SparkIcon size={14} />
+              Flawless: no miss, no hint
+            </p>
+          )}
+          {credit && <p className="text-xs text-haze">{credit}</p>}
+          {result.fact && (
+            <p className="max-w-xs text-center text-sm leading-relaxed text-haze">
+              {result.fact}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="flex w-full gap-2">

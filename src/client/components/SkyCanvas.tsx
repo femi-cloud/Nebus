@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { Edge, HintReveal, Star, StarId } from '../../shared/types';
 import {
   drawSky,
+  type FigureGhost,
   type MissFlash,
   type PendingSegment,
   type SkyScene,
@@ -18,6 +19,7 @@ interface SkyCanvasProps {
   misses: readonly MissFlash[];
   hints: readonly HintReveal[];
   finaleAt: number | null;
+  ghost: FigureGhost | null;
   reducedMotion: boolean;
   interactive: boolean;
   onTouch: () => void;
@@ -48,6 +50,7 @@ export function SkyCanvas(props: SkyCanvasProps) {
       misses: props.misses,
       hints: props.hints,
       finaleAt: props.finaleAt,
+      ghost: props.ghost,
       reducedMotion: props.reducedMotion,
     };
   });

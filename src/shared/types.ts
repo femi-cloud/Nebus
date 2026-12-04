@@ -91,6 +91,12 @@ export interface ShapePreview {
    */
   orientation: 'sky' | 'canonical';
   credit: ShapeCredit;
+  /**
+   * Size of the figure in the sky: longest side of its bounding box, in sky units.
+   * Lets the client show the figure at true scale. Optional: absent until the server
+   * fills it (and may stay absent on hard days).
+   */
+  span?: number;
 }
 
 /** Everything the client may know about a sky before solving it. Never contains the solution. */
@@ -115,11 +121,11 @@ export type PlayMode = 'ranked' | 'practice';
 
 export type RunStatus = 'not_started' | 'playing' | 'won';
 
-export type Quadrant = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+export type Quadrant =
+  'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export type HintReveal =
-  | { level: 1; quadrant: Quadrant }
-  | { level: 2; starId: StarId };
+  { level: 1; quadrant: Quadrant } | { level: 2; starId: StarId };
 
 export interface RunState {
   mode: PlayMode;

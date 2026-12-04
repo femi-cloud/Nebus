@@ -52,6 +52,19 @@ export interface SkyResponse {
   nextSkyAt: number;
   /** Server epoch ms, lets the client correct its clock for the timer. */
   serverNow: number;
+  /**
+   * Today's ranked finishers so far, for the feed ("143 stargazers · median 2:41").
+   * Optional: absent until the server fills it.
+   */
+  today?: DayPulse | null;
+}
+
+/** Live numbers of today's sky. */
+export interface DayPulse {
+  /** Players who solved today's ranked sky. */
+  players: number;
+  /** Median official time in ms, null when no one finished yet. */
+  medianMs: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -97,6 +110,11 @@ export interface SegmentResponse {
   edge: Edge;
   /** Run after this segment. status === 'won' ends the game: client plays the finale then calls /api/result. */
   run: RunState;
+  /**
+   * Miss only: true when one of the two stars belongs to the figure (never says which).
+   * Stored with the seq answer like the rest. Optional: absent until the server fills it.
+   */
+  nearMiss?: boolean;
 }
 
 // ---------------------------------------------------------------------------

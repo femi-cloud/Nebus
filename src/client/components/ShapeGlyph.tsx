@@ -12,7 +12,12 @@ interface ShapeGlyphProps {
   /** Accessible name. Omit when a visible text already names the figure. */
   title?: string;
   className?: string;
+  /** Draw the lines one after another, then fade the stars in (Result screen). */
+  animate?: boolean;
 }
+
+const DRAW_STEP_MS = 140;
+const DRAW_MS = 420;
 
 const PAD = 0.12;
 
@@ -23,6 +28,7 @@ export function ShapeGlyph({
   tone = 'starlight',
   title,
   className,
+  animate = false,
 }: ShapeGlyphProps) {
   const color =
     tone === 'gold' ? 'var(--color-gold)' : 'var(--color-starlight)';
@@ -37,7 +43,7 @@ export function ShapeGlyph({
       aria-hidden={labelled ? undefined : true}
       aria-label={title}
     >
-      {edges.map(([a, b]) => {
+      {edges.map(([a, b], i) => {
         const pa = points[a];
         const pb = points[b];
         if (!pa || !pb) return null;
@@ -53,11 +59,29 @@ export function ShapeGlyph({
             strokeWidth={1.8}
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
+            {...(animate && {
+              pathLength: 1,
+              strokeDasharray: 1,
+              strokeDashoffset: 1,
+              style: {
+                animation: `nebus-draw ${DRAW_MS}ms ease-out ${i * DRAW_STEP_MS}ms forwards`,
+              },
+            })}
           />
         );
       })}
       {points.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r={0.04} fill={color} />
+        <circle
+          key={i}
+          cx={p.x}
+          cy={p.y}
+          r={0.04}
+          fill={color}
+          {...(animate && {
+            className: 'animate-fade-in',
+            style: { animationDelay: `${edges.length * DRAW_STEP_MS}ms` },
+          })}
+        />
       ))}
     </svg>
   );

@@ -5,7 +5,7 @@ import './index.css';
 import { StrictMode, useEffect, useState, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { requestExpandedMode, showLoginPrompt } from '@devvit/web/client';
-import type { SkyResponse } from '../shared/api';
+import { formatDuration, type SkyResponse } from '../shared/api';
 import { SparkIcon } from './components/Icons';
 import { SkyPreview } from './components/SkyPreview';
 import { TargetCard } from './components/TargetCard';
@@ -38,6 +38,20 @@ function errorMessage(err: unknown): string {
   if (err instanceof ApiRequestError && err.code === 'NO_SKY_FOR_POST')
     return 'No sky is linked to this post.';
   return 'Can’t reach the sky right now.';
+}
+
+/** Below this many finishers the live numbers say nothing (and look empty). */
+const MIN_PULSE_PLAYERS = 5;
+
+/** "143 stargazers · median 2:41", or null when there is not enough to show. */
+function pulseLine(data: SkyResponse | null): string | null {
+  const today = data?.isToday ? data.today : null;
+  if (!today || today.players < MIN_PULSE_PLAYERS) return null;
+  const median =
+    today.medianMs !== null
+      ? ` · median ${formatDuration(today.medianMs)}`
+      : '';
+  return `${today.players} stargazers solved it${median}`;
 }
 
 function primaryAction(data: SkyResponse | null): {
@@ -82,6 +96,7 @@ function Splash() {
       ? { label: 'Try again', onClick: retry }
       : primaryAction(data);
   const streak = data?.user?.streak ?? 0;
+  const pulse = pulseLine(data);
 
   return (
     <main className="relative flex h-full flex-col overflow-hidden px-4 pb-4 pt-3">
@@ -122,6 +137,7 @@ function Splash() {
             Archive sky
           </p>
         )}
+        {pulse && <p className="label text-[13px] text-haze">{pulse}</p>}
         {data ? (
           <TargetCard shape={data.sky.shape} difficulty={data.sky.difficulty} />
         ) : state.status === 'error' ? (

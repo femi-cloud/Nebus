@@ -13,7 +13,21 @@ import type { Edge, PlayMode, RunState, StarId } from '../../shared/types';
 import { ApiRequestError, api, insideDevvit } from '../lib/api';
 import type { MissFlash, PendingSegment } from '../lib/drawSky';
 import { edgeKey } from '../lib/geometry';
-import { FINALE_STEP_MS, MISS_FADE_MS } from '../lib/theme';
+import {
+  playFinale,
+  playLine,
+  playNearMiss,
+  saveSoundPreference,
+  soundPreference,
+  unlockAudio,
+  vibrate,
+} from '../lib/sound';
+import {
+  FINALE_STEP_MS,
+  MISS_FADE_MS,
+  NEAR_MISS_FADE_MS,
+  STUCK_AFTER_MS,
+} from '../lib/theme';
 import {
   hasSeenTutorialLocally,
   markTutorialSeenLocally,
@@ -77,14 +91,6 @@ function promptLogin(): void {
   }
 }
 
-function vibrate(ms: number): void {
-  try {
-    navigator.vibrate?.(ms);
-  } catch {
-    // Haptics are best effort.
-  }
-}
-
 export function useSky() {
   const reducedMotion = useReducedMotion();
 
@@ -104,6 +110,14 @@ export function useSky() {
   const [busy, setBusy] = useState<'hint' | 'share' | 'join' | null>(null);
   /** Practice run with a 90 s limit. Client-side rule: the server sees a normal practice run. */
   const [blitz, setBlitz] = useState(false);
+  const [soundOn, setSoundOn] = useState(() =>
+    soundPreference(
+      typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+  );
+  /** Progress key for which the "stuck" delay elapsed (see `stuck` below). */
+  const [stuckKey, setStuckKey] = useState<string | null>(null);
 
   // Mirrors for async callbacks (never read during render).
   const dataRef = useRef<SkyResponse | null>(null);
@@ -117,11 +131,16 @@ export function useSky() {
   /** Bumped whenever the run is reset, so in-flight responses of an old run are ignored. */
   const genRef = useRef(0);
   const reducedRef = useRef(reducedMotion);
+  const soundRef = useRef(soundOn);
   const noticeTimer = useRef<number | null>(null);
 
   useEffect(() => {
     reducedRef.current = reducedMotion;
   }, [reducedMotion]);
+
+  useEffect(() => {
+    soundRef.current = soundOn;
+  }, [soundOn]);
 
   const flashNotice = useCallback((text: string) => {
     setNotice(text);
@@ -285,26 +304,37 @@ export function useSky() {
     const edges = runRef.current?.foundEdges.length ?? 0;
     setFinaleAt(performance.now());
     setPhase('finale');
-    const wait = reducedRef.current ? 400 : edges * FINALE_STEP_MS + 900;
+    if (soundRef.current) playFinale();
+    vibrate([20, 60, 20, 60, 40]);
+    const wait = reducedRef.current ? 400 : edges * FINALE_STEP_MS + 1600;
     window.setTimeout(() => void openResult(modeRef.current), wait);
   }, [openResult]);
 
-  const onSegmentResult = useCallback((res: SegmentResponse) => {
-    if (res.result === 'valid') {
-      vibrate(12);
-      setTutorialDone(true);
-    } else if (res.result === 'miss') {
-      const id = ++missIdRef.current;
-      setMissFlashes((list) => [
-        ...list,
-        { id, edge: res.edge, at: performance.now() },
-      ]);
-      window.setTimeout(
-        () => setMissFlashes((list) => list.filter((m) => m.id !== id)),
-        MISS_FADE_MS + 50
-      );
-    }
-  }, []);
+  const onSegmentResult = useCallback(
+    (res: SegmentResponse) => {
+      if (res.result === 'valid') {
+        vibrate(12);
+        if (soundRef.current) playLine(res.run.foundEdges.length - 1);
+        setTutorialDone(true);
+      } else if (res.result === 'miss') {
+        const near = res.nearMiss === true;
+        const id = ++missIdRef.current;
+        setMissFlashes((list) => [
+          ...list,
+          { id, edge: res.edge, at: performance.now(), near },
+        ]);
+        window.setTimeout(
+          () => setMissFlashes((list) => list.filter((m) => m.id !== id)),
+          (near ? NEAR_MISS_FADE_MS : MISS_FADE_MS) + 50
+        );
+        if (near) {
+          if (soundRef.current) playNearMiss();
+          flashNotice('Close: one of those two stars is in the figure');
+        }
+      }
+    },
+    [flashNotice]
+  );
 
   /** Sends queued segments one by one, in seq order. */
   const pump = useCallback(async () => {
@@ -377,8 +407,17 @@ export function useSky() {
       promptLogin();
       return;
     }
+    if (soundRef.current) unlockAudio();
     void ensureStarted();
   }, [ensureStarted]);
+
+  const toggleSound = useCallback(() => {
+    const next = !soundRef.current;
+    soundRef.current = next;
+    setSoundOn(next);
+    saveSoundPreference(next);
+    if (next) unlockAudio();
+  }, []);
 
   const submitSegment = useCallback(
     (a: StarId, b: StarId) => {
@@ -523,6 +562,22 @@ export function useSky() {
   const foundEdges = run?.foundEdges ?? [];
   const user = data?.user ?? null;
 
+  // Stuck: no new line (nor hint) for STUCK_AFTER_MS while playing. The key changes on
+  // every progress, so a new delay starts and the nudge stops by itself.
+  const progressKey =
+    phase === 'play' && run?.status === 'playing' && run.hints.length < 2
+      ? `${run.startedAt}:${run.foundEdges.length}:${run.hints.length}`
+      : null;
+  useEffect(() => {
+    if (progressKey === null) return;
+    const id = window.setTimeout(
+      () => setStuckKey(progressKey),
+      STUCK_AFTER_MS
+    );
+    return () => window.clearTimeout(id);
+  }, [progressKey]);
+  const stuck = progressKey !== null && stuckKey === progressKey;
+
   return {
     phase,
     error,
@@ -546,6 +601,8 @@ export function useSky() {
     clockOffset,
     reducedMotion,
     blitz,
+    soundOn,
+    stuck,
     showTutorial:
       phase === 'play' &&
       !tutorialDone &&
@@ -562,6 +619,7 @@ export function useSky() {
       share,
       join,
       reload,
+      toggleSound,
     },
   };
 }

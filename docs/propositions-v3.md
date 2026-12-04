@@ -79,7 +79,7 @@ Priorité basse : à faire au J7 seulement si tout le reste est vert.
 
 Constat : le premier trait est très dur à trouver. Au départ, le joueur cherche à l'aveugle parmi environ 1 000 paires d'étoiles, et un raté ne lui apprend rien. Une fois le premier trait trouvé, le reste se déduit et devient agréable. Les ajouts ci-dessous rendent ce début moins aveugle sans retirer le défi.
 
-**Fèmi les implémente lui-même**, client et serveur. Les morceaux qui touchent `src/server/` ou `src/shared/` passent quand même par une PR à part, relue par Loan (règle du CLAUDE.md). Tous les champs de contrat sont optionnels : le client marche sans eux.
+**Partage :** la partie client est faite par Fèmi, la partie serveur revient à Loan. Les 3 champs de contrat sont déjà ajoutés dans `src/shared/` (tous optionnels : le client marche sans eux), à valider dans une PR à part.
 
 | #   | Ajout                                                                                                                                                                                                | Critère servi                       | Serveur                                                                                                                       | Client                                                                                              | Contrat (champ optionnel)                                                                                                     |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -92,6 +92,22 @@ Constat : le premier trait est très dur à trouver. Au départ, le joueur cherc
 | G   | **Partage plus visuel** : figure dessinée en caractères (sans emoji) + "0 miss · 1:12 · Flawless" (reprend l'idée 3)                                                                                 | Reddit-y                            | Rien                                                                                                                          | Rien                                                                                                | Modifier `buildShareText` (changement de comportement : à valider avec Loan). Invariant 7 toujours respecté : aucune position |
 | H   | **Son et vibration** : note douce à chaque trait juste (gamme pentatonique montante), accord final, vibration de 12 ms sur mobile. Bouton pour couper le son, coupé par défaut si moins d'animations | Delightful UX, Polish               | Rien                                                                                                                          | Web Audio généré dans le code (aucun fichier, aucun appel externe), `navigator.vibrate`             | Aucun                                                                                                                         |
 | I   | **Fin plus mémorable** : le ciel s'assombrit, la constellation s'illumine, puis le nom et l'anecdote apparaissent comme sur une carte du ciel ancienne                                               | Polish                              | Rien                                                                                                                          | Animation de fin dans `drawSky` + `ResultCard`                                                      | Aucun                                                                                                                         |
+
+**État au 4 déc (fin de journée) :**
+
+| #   | Client (Fèmi)                                                                                                                                                | Serveur (Loan)                                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| A   | Fait : raté tiède en or pâle (1,2 s), son grave discret, message "Close: one of those two stars is in the figure"                                            | À faire : remplir `nearMiss` dans `playSegment`                                                     |
+| B   | Fait : la vignette de la barre du haut devient un bouton, qui affiche le contour à vraie taille pendant 2,6 s (tap, plus fiable qu'un appui long sur mobile) | À faire : remplir `shape.span`                                                                      |
+| C   | Fait : le bouton d'indice pulse en or après 40 s sans progrès, avec "Stuck? A hint lights up a quarter of the sky"                                           | Rien                                                                                                |
+| D   | Fait : un mot par difficulté sur la carte cible (Gentle, Clear, Hazy, Deep sky)                                                                              | À faire : rampe de difficulté par jour dans le générateur                                           |
+| E   | Fait : "37 stargazers solved it · median 2:41" sur le splash, masqué sous 5 joueurs                                                                          | À faire : remplir `SkyResponse.today`                                                               |
+| F   | Rien                                                                                                                                                         | À faire                                                                                             |
+| G   | Rien                                                                                                                                                         | À décider à deux (`buildShareText`). En attendant, Result affiche un badge "Flawless" (client seul) |
+| H   | Fait : note pentatonique par trait, arpège final, vibrations, bouton son à côté de la barre de progression, réglage gardé dans le navigateur                 | Rien                                                                                                |
+| I   | Fait : le reste du ciel s'efface à 30 %, la figure s'illumine, puis sur Result la figure se dessine trait par trait avant le nom et l'anecdote               | Rien                                                                                                |
+
+Contrat ajouté : `SegmentResponse.nearMiss?: boolean`, `ShapePreview.span?: number` (dans `types.ts`), `SkyResponse.today?: DayPulse | null` avec `DayPulse = { players: number; medianMs: number | null }`.
 
 **Ordre :**
 
@@ -107,6 +123,6 @@ Si on ne garde que deux ajouts : A (la difficulté baisse sans perdre le défi) 
 - On fait la Weekly Cup ? Si oui : la règle de classement ci-dessus convient-elle ?
 - Bilingue : oui ou non pour la soumission ?
 - Flawless dans `buildShareText` : d'accord pour modifier le helper partagé ?
-- Section 6 : OK pour que Fèmi touche `src/server/` (A, B, D, E, F) via des PR que tu relis ?
+- Section 6 : tu prends A, B, D, E, F côté serveur ? Les champs du contrat sont déjà prêts.
 - `nearMiss` (A) : d'accord pour donner cette information au joueur ?
 - Atlas : liste des formes envoyée par le serveur, ou importée côté client depuis `shapes.json` (poids du bundle à mesurer) ?

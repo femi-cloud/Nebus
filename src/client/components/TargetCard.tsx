@@ -4,6 +4,14 @@ import type { Difficulty, ShapePreview } from '../../shared/types';
 import { DifficultyBars } from './DifficultyBars';
 import { ShapeGlyph } from './ShapeGlyph';
 
+/** One word per difficulty, a night-sky metaphor (shown next to the bars). */
+const SKY_WORDS: Record<Difficulty, string> = {
+  1: 'Gentle sky',
+  2: 'Clear sky',
+  3: 'Hazy sky',
+  4: 'Deep sky',
+};
+
 export function TargetCard({
   shape,
   difficulty,
@@ -25,7 +33,12 @@ export function TargetCard({
           <span className="label text-[13px] text-haze">
             {shape.starCount} stars
           </span>
-          <DifficultyBars level={difficulty} />
+          <span className="flex items-center gap-1.5">
+            <DifficultyBars level={difficulty} />
+            <span className="label text-[13px] text-haze" aria-hidden="true">
+              {SKY_WORDS[difficulty]}
+            </span>
+          </span>
         </div>
       </div>
     </section>

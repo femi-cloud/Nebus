@@ -60,6 +60,7 @@ export function TutorialScreen({ reducedMotion, onDone }: TutorialScreenProps) {
           misses={t.missFlashes}
           hints={t.guide}
           finaleAt={t.finaleAt}
+          ghost={null}
           reducedMotion={reducedMotion}
           interactive={!t.done}
           onTouch={noop}

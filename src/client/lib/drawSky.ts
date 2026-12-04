@@ -1,8 +1,22 @@
 // Pure canvas renderer of the sky. Called on every animation frame by SkyCanvas.
 
-import type { Edge, HintReveal, Point, Star, StarId } from '../../shared/types';
+import {
+  SKY_HEIGHT,
+  SKY_WIDTH,
+  type Edge,
+  type HintReveal,
+  type Point,
+  type Star,
+  type StarId,
+} from '../../shared/types';
 import { quadrantRect, skyToView, type Viewport } from './geometry';
-import { COLORS, FINALE_STEP_MS, MISS_FADE_MS } from './theme';
+import {
+  COLORS,
+  FINALE_STEP_MS,
+  GHOST_MS,
+  MISS_FADE_MS,
+  NEAR_MISS_FADE_MS,
+} from './theme';
 
 export interface PendingSegment {
   key: string;
@@ -16,6 +30,19 @@ export interface MissFlash {
   edge: Edge;
   /** performance.now() when the miss came back from the server. */
   at: number;
+  /** One of the two stars belongs to the figure (SegmentResponse.nearMiss). */
+  near: boolean;
+}
+
+/** Outline of the target figure at its true size, centered on the sky (scale aid). */
+export interface FigureGhost {
+  /** Figure points in the unit square (ShapePreview.points). */
+  points: readonly Point[];
+  edges: ReadonlyArray<readonly [number, number]>;
+  /** Longest side of the figure in sky units (ShapePreview.span). */
+  span: number;
+  /** performance.now() when the player asked for it. */
+  at: number;
 }
 
 export interface SkyScene {
@@ -26,6 +53,7 @@ export interface SkyScene {
   hints: readonly HintReveal[];
   /** performance.now() when the finale started, null otherwise. */
   finaleAt: number | null;
+  ghost: FigureGhost | null;
   reducedMotion: boolean;
 }
 
@@ -36,6 +64,52 @@ export interface TraceState {
   selected: StarId | null;
   /** Pointer position in CSS px, relative to the canvas. */
   pointer: Point | null;
+}
+
+/** Opacity envelope of the ghost: quick fade in, hold, slow fade out. */
+function ghostAlpha(elapsed: number, reducedMotion: boolean): number {
+  if (elapsed < 0 || elapsed > GHOST_MS) return 0;
+  if (reducedMotion) return 1;
+  const fadeIn = Math.min(1, elapsed / 200);
+  const fadeOut = Math.min(1, (GHOST_MS - elapsed) / 600);
+  return Math.min(fadeIn, fadeOut);
+}
+
+function drawGhost(
+  ctx: CanvasRenderingContext2D,
+  ghost: FigureGhost,
+  vp: Viewport,
+  alpha: number,
+  unit: number
+): void {
+  // Unit-square points are already centered on their shorter axis: scale by span and
+  // center the square on the sky.
+  const ox = SKY_WIDTH / 2 - ghost.span / 2;
+  const oy = SKY_HEIGHT / 2 - ghost.span / 2;
+  const at = (i: number): Point | null => {
+    const p = ghost.points[i];
+    return p
+      ? skyToView({ x: ox + p.x * ghost.span, y: oy + p.y * ghost.span }, vp)
+      : null;
+  };
+  ctx.save();
+  ctx.strokeStyle = withAlpha(COLORS.haze, 0.55 * alpha);
+  ctx.lineWidth = 1.4 * unit;
+  ctx.setLineDash([4 * unit, 5 * unit]);
+  for (const [i, j] of ghost.edges) {
+    const a = at(i);
+    const b = at(j);
+    if (a && b) line(ctx, a, b);
+  }
+  ctx.fillStyle = withAlpha(COLORS.haze, 0.7 * alpha);
+  ghost.points.forEach((_, i) => {
+    const p = at(i);
+    if (!p) return;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2.2 * unit, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
 }
 
 const STAR_RADIUS: Record<Star['mag'], number> = { 1: 3.4, 2: 2.4, 3: 1.6 };
@@ -95,6 +169,20 @@ export function drawSky(
     ctx.stroke();
   }
 
+  // Scale aid: the figure's outline at true size, under everything else.
+  if (scene.ghost) {
+    const a = ghostAlpha(now - scene.ghost.at, reducedMotion);
+    if (a > 0) drawGhost(ctx, scene.ghost, vp, a, unit);
+  }
+
+  // Finale: 0 -> 1 over 700 ms. Other stars dim, the figure glows.
+  const finale =
+    scene.finaleAt === null
+      ? 0
+      : reducedMotion
+        ? 1
+        : Math.max(0, Math.min(1, (now - scene.finaleAt) / 700));
+
   // Found edges, in gold. During the finale they light up one by one.
   scene.foundEdges.forEach((edge, i) => {
     const a = pos(edge[0]);
@@ -135,10 +223,13 @@ export function drawSky(
     const a = pos(miss.edge[0]);
     const b = pos(miss.edge[1]);
     if (!a || !b) continue;
-    const t = (now - miss.at) / MISS_FADE_MS;
+    const t = (now - miss.at) / (miss.near ? NEAR_MISS_FADE_MS : MISS_FADE_MS);
     if (t >= 1) continue;
     ctx.save();
-    ctx.strokeStyle = withAlpha(COLORS.miss, 1 - t);
+    // Near miss: pale gold, "warmer" than a plain miss but clearly not a found line.
+    ctx.strokeStyle = miss.near
+      ? withAlpha(COLORS.gold, 0.6 * (1 - t))
+      : withAlpha(COLORS.miss, 1 - t);
     ctx.lineWidth = 1.6 * unit;
     ctx.setLineDash([3 * unit, 5 * unit]);
     line(ctx, a, b);
@@ -172,17 +263,25 @@ export function drawSky(
       if (star.twinkle)
         alpha *= 0.72 + 0.28 * Math.sin(now / 900 + star.id * 1.7);
     }
+    const inFigure = linked.has(star.id);
+    // Finale: the rest of the sky steps back so the constellation stands alone.
+    if (!inFigure) alpha *= 1 - 0.7 * finale;
     if (alpha <= 0) return;
 
-    ctx.fillStyle = withAlpha(COLORS.starlight, 0.12 * alpha);
+    ctx.fillStyle = inFigure
+      ? withAlpha(COLORS.gold, (0.14 + 0.16 * finale) * alpha)
+      : withAlpha(COLORS.starlight, 0.12 * alpha);
     ctx.beginPath();
-    ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2);
+    ctx.arc(
+      p.x,
+      p.y,
+      r * (3 + 2 * finale * (inFigure ? 1 : 0)),
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
 
-    ctx.fillStyle = withAlpha(
-      linked.has(star.id) ? COLORS.gold : COLORS.starlight,
-      alpha
-    );
+    ctx.fillStyle = withAlpha(inFigure ? COLORS.gold : COLORS.starlight, alpha);
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
