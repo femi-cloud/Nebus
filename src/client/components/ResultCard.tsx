@@ -10,7 +10,14 @@ import { useNow } from '../hooks/useNow';
 import { formatCountdown, formatSkyDate } from '../lib/format';
 import { figureFromEdges } from '../lib/geometry';
 import { DifficultyBars } from './DifficultyBars';
-import { ClockIcon, JoinIcon, ReplayIcon, ShareIcon, SparkIcon } from './Icons';
+import {
+  CheckIcon,
+  ClockIcon,
+  JoinIcon,
+  ReplayIcon,
+  ShareIcon,
+  SparkIcon,
+} from './Icons';
 import { MissHistogram } from './MissHistogram';
 import { ShapeGlyph } from './ShapeGlyph';
 
@@ -19,8 +26,9 @@ interface ResultCardProps {
   stars: readonly Star[];
   clockOffset: number;
   busy: 'hint' | 'share' | 'join' | null;
-  onShare: () => void;
-  onJoin: () => void;
+  /** Receives the click event: Reddit's consent check needs a trusted event. */
+  onShare: (event: Event) => void;
+  onJoin: (event: Event) => void;
   onReplay: () => void;
   onBlitz: () => void;
   /** This result closes a Blitz run (cleared before the time limit). */
@@ -30,10 +38,10 @@ interface ResultCardProps {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl border border-edge bg-night px-2 py-2.5">
-      <span className="font-display text-2xl font-bold leading-none">
+      <span className="font-display text-3xl font-semibold leading-none">
         {value}
       </span>
-      <span className="label-mono text-[10px] text-haze">{label}</span>
+      <span className="label text-[13px] text-haze">{label}</span>
     </div>
   );
 }
@@ -50,6 +58,9 @@ function TomorrowTeaser({ teaser }: { teaser: SkyTeaser }) {
     </p>
   );
 }
+
+/** Below this many finishers the misses histogram says nothing useful. */
+const MIN_HISTOGRAM_PLAYERS = 5;
 
 function creditLine(result: ResultResponse): string | null {
   switch (result.credit.kind) {
@@ -79,7 +90,7 @@ export function ResultCard(props: ResultCardProps) {
 
   return (
     <main className="mx-auto flex min-h-full w-full max-w-md flex-col items-center gap-5 px-4 py-6 animate-fade-in">
-      <p className="label-mono text-xs text-haze">
+      <p className="label text-[13px] text-haze">
         Nebus #{result.number} · {formatSkyDate(result.date)}
         {ranked ? '' : props.blitz ? ' · Blitz cleared' : ' · Practice'}
       </p>
@@ -91,7 +102,7 @@ export function ResultCard(props: ResultCardProps) {
           size={168}
           tone="gold"
         />
-        <h1 className="label-mono text-center text-lg tracking-[0.3em] text-starlight">
+        <h1 className="text-center font-display text-3xl font-semibold leading-tight text-starlight">
           {result.shapeName}
         </h1>
         {credit && <p className="text-xs text-haze">{credit}</p>}
@@ -117,28 +128,29 @@ export function ResultCard(props: ResultCardProps) {
       {ranked ? (
         <div className="flex w-full flex-col items-center gap-2 rounded-panel border border-edge bg-night px-4 py-3">
           {rank && <p className="text-center text-sm text-starlight">{rank}</p>}
-          {result.missHistogram && (
-            <MissHistogram
-              buckets={result.missHistogram}
-              misses={result.stats.misses}
-            />
-          )}
+          {result.missHistogram &&
+            (result.rank?.players ?? 0) >= MIN_HISTOGRAM_PLAYERS && (
+              <MissHistogram
+                buckets={result.missHistogram}
+                misses={result.stats.misses}
+              />
+            )}
           <p className="flex items-center gap-2 text-sm text-haze">
             <SparkIcon size={16} className="text-gold" />
             <span>
               Streak{' '}
-              <span className="font-display font-bold text-gold">
+              <span className="font-display font-semibold text-gold">
                 {result.streak}
               </span>
               <span className="mx-2 text-edge">|</span>
               Best{' '}
-              <span className="font-display font-bold text-starlight">
+              <span className="font-display font-semibold text-starlight">
                 {result.bestStreak}
               </span>
             </span>
           </p>
           {result.flair && (
-            <p className="label-mono text-[11px] text-gold">
+            <p className="label text-[13px] text-gold">
               New flair: {result.flair}
             </p>
           )}
@@ -150,25 +162,30 @@ export function ResultCard(props: ResultCardProps) {
       )}
 
       <div className="flex w-full flex-col gap-2">
-        {ranked && result.shareText && (
-          <button
-            type="button"
-            onClick={props.onShare}
-            disabled={result.shared || busy === 'share'}
-            className="flex h-12 items-center justify-center gap-2 rounded-button bg-gold font-semibold text-ink transition-opacity disabled:opacity-60"
-          >
-            <ShareIcon size={18} />
-            {result.shared
-              ? 'Shared in the comments'
-              : 'Share result in comments'}
-          </button>
-        )}
+        {ranked &&
+          result.shareText &&
+          (result.shared ? (
+            <p className="flex h-12 items-center justify-center gap-2 rounded-button border border-edge font-medium text-haze">
+              <CheckIcon size={18} className="text-gold" />
+              Shared in the comments
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => props.onShare(e.nativeEvent)}
+              disabled={busy === 'share'}
+              className="flex h-12 items-center justify-center gap-2 press press-gold rounded-button bg-gold font-semibold text-ink disabled:opacity-60"
+            >
+              <ShareIcon size={18} />
+              {busy === 'share' ? 'Sharing…' : 'Share result in comments'}
+            </button>
+          ))}
         {result.showJoin && (
           <button
             type="button"
-            onClick={props.onJoin}
+            onClick={(e) => props.onJoin(e.nativeEvent)}
             disabled={busy === 'join'}
-            className="flex h-12 items-center justify-center gap-2 rounded-button border border-edge bg-night font-semibold text-starlight transition-colors hover:border-haze disabled:opacity-60"
+            className="flex h-12 items-center justify-center gap-2 press rounded-button border border-edge bg-night font-semibold text-starlight hover:border-haze disabled:opacity-60"
           >
             <JoinIcon size={18} />
             Join for tomorrow’s sky
@@ -196,7 +213,7 @@ export function ResultCard(props: ResultCardProps) {
       </div>
 
       <div className="mt-auto flex flex-col items-center gap-2">
-        <p className="label-mono text-xs text-haze">
+        <p className="label text-[13px] text-haze">
           Next sky in{' '}
           <span className="text-starlight">
             {formatCountdown(result.nextSkyAt - (now + props.clockOffset))}

@@ -25,7 +25,7 @@ export function HintButton({
       className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-button border border-edge bg-night text-starlight transition-colors enabled:hover:border-haze disabled:text-miss"
     >
       <HintIcon size={20} className={loading ? 'animate-pulse' : undefined} />
-      <span className="label-mono absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-edge bg-ink px-1 text-[10px] tracking-normal text-haze">
+      <span className="num absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-edge bg-ink px-1 text-[10px] text-haze">
         {left}
       </span>
     </button>

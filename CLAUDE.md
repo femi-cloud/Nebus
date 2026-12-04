@@ -36,7 +36,7 @@ Zone commune : `src/shared/types.ts`, `src/shared/api.ts`. Toute modif se fait d
 
 ## Direction artistique (côté B)
 
-Tokens : Ink #0A0F24, Night #131A36, Edge #232C52, Starlight #EEF0F7, Haze #A3ABC8, Gold #F2C46D, Miss #6B7398. Polices : Space Grotesk 700, Inter 400 à 600, JetBrains Mono 500 en capitales espacées. Un seul accent (or), ratés jamais rouges, aucun emoji, aucun dégradé de fond, aucun Snoo, icônes au trait 1,8 px. Rayons 20 / 16 / 999 px. Cibles tactiles 44 px, contraste 4,5:1, aria-label sur les boutons icônes, prefers-reduced-motion respecté.
+Tokens : Ink #0A0F24, Night #131A36, Edge #232C52, Starlight #EEF0F7, Haze #A3ABC8, Gold #F2C46D, Miss #6B7398. Polices : Fredoka 600 (titres, boutons de marque), Inter 400 à 600 (texte et libellés, en casse normale, sans capitales espacées), JetBrains Mono 500 seulement pour les chiffres qui bougent (chrono, compteurs). Boutons principaux en relief (utilitaire `press`, bord inférieur plus foncé qui s'enfonce à l'appui). Un seul accent (or), ratés jamais rouges, aucun emoji, aucun dégradé de fond, aucun Snoo, icônes au trait 1,8 px. Rayons 20 / 16 / 999 px. Cibles tactiles 44 px, contraste 4,5:1, aria-label sur les boutons icônes, prefers-reduced-motion respecté.
 
 ## Commandes
 

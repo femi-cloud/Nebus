@@ -63,6 +63,12 @@ export const ShareIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const CheckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m5.5 12.5 4 4 9-9" />
+  </Icon>
+);
+
 export const ReplayIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />

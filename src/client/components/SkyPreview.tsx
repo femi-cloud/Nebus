@@ -2,7 +2,9 @@
 
 import { SKY_HEIGHT, SKY_WIDTH, type Star } from '../../shared/types';
 
-const RADIUS: Record<Star['mag'], number> = { 1: 3, 2: 2.1, 3: 1.4 };
+// Dot diameter in CSS px. Each star is a zero-length line with a round cap and a
+// non-scaling stroke, so its size on screen stays the same however much the sky is zoomed.
+const DIAMETER: Record<Star['mag'], number> = { 1: 4.5, 2: 3.2, 3: 2.2 };
 
 export function SkyPreview({
   stars,
@@ -19,13 +21,17 @@ export function SkyPreview({
       aria-hidden="true"
     >
       {stars.map((s) => (
-        <circle
+        <line
           key={s.id}
-          cx={s.x}
-          cy={s.y}
-          r={RADIUS[s.mag]}
-          fill="var(--color-starlight)"
-          fillOpacity={s.mag === 3 ? 0.55 : 0.85}
+          x1={s.x}
+          y1={s.y}
+          x2={s.x}
+          y2={s.y}
+          stroke="var(--color-starlight)"
+          strokeOpacity={s.mag === 3 ? 0.55 : 0.85}
+          strokeWidth={DIAMETER[s.mag]}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
         />
       ))}
     </svg>

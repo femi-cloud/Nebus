@@ -17,7 +17,7 @@ export function MissHistogram({ buckets, misses }: MissHistogramProps) {
     <section className="w-full" aria-labelledby="miss-histogram-title">
       <h2
         id="miss-histogram-title"
-        className="label-mono mb-2 text-[11px] text-haze"
+        className="label mb-2 text-[13px] text-haze"
       >
         Misses today
       </h2>
@@ -34,7 +34,7 @@ export function MissHistogram({ buckets, misses }: MissHistogramProps) {
               }`}
             >
               <span
-                className={`label-mono w-6 text-right text-[11px] tracking-normal ${
+                className={`num w-6 text-right text-[11px] ${
                   isMine ? 'text-gold' : 'text-haze'
                 }`}
                 aria-hidden="true"
@@ -55,7 +55,7 @@ export function MissHistogram({ buckets, misses }: MissHistogramProps) {
                 />
               </span>
               <span
-                className={`label-mono w-9 text-right text-[11px] tracking-normal ${
+                className={`num w-9 text-right text-[11px] ${
                   isMine ? 'text-gold' : 'text-haze'
                 }`}
                 aria-hidden="true"

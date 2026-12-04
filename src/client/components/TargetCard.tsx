@@ -17,12 +17,12 @@ export function TargetCard({
         <ShapeGlyph points={shape.points} edges={shape.edges} size={68} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="label-mono text-[11px] text-haze">Find today’s figure</p>
-        <h2 className="truncate font-display text-xl font-bold leading-tight">
+        <p className="label text-[13px] text-haze">Find today’s figure</p>
+        <h2 className="truncate font-display text-2xl font-semibold leading-tight">
           {shape.name}
         </h2>
         <div className="mt-1 flex items-center gap-3">
-          <span className="label-mono text-[11px] text-haze">
+          <span className="label text-[13px] text-haze">
             {shape.starCount} stars
           </span>
           <DifficultyBars level={difficulty} />

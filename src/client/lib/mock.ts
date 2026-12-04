@@ -348,6 +348,10 @@ function handleStart(sky: MockSky, db: MockDb, body: StartRequest) {
       fail('ALREADY_PLAYED', 'Already played today');
     if (db.ranked) return { run: db.ranked.run, serverNow: Date.now() };
   }
+  // Same rule as the server: practice reveals the solution, so on today's sky it
+  // only opens after the ranked win.
+  if (body.mode === 'practice' && !ARCHIVE && db.ranked?.run.status !== 'won')
+    fail('NOT_FINISHED', "Practice on today's sky opens after the ranked win");
   const run: RunState = {
     mode: body.mode,
     status: 'playing',

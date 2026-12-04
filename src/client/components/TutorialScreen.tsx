@@ -36,8 +36,8 @@ export function TutorialScreen({ reducedMotion, onDone }: TutorialScreenProps) {
           />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="label-mono text-[11px] text-haze">Practice sky</p>
-          <p className="truncate font-display text-base font-bold leading-tight">
+          <p className="label text-[13px] text-haze">Practice sky</p>
+          <p className="truncate font-display text-lg font-semibold leading-tight">
             Find this figure
           </p>
         </div>
@@ -45,7 +45,7 @@ export function TutorialScreen({ reducedMotion, onDone }: TutorialScreenProps) {
           <button
             type="button"
             onClick={onDone}
-            className="label-mono h-11 rounded-button px-3 text-[11px] text-haze hover:text-starlight"
+            className="label h-11 rounded-button px-3 text-[13px] text-haze hover:text-starlight"
           >
             Skip
           </button>
@@ -80,7 +80,7 @@ export function TutorialScreen({ reducedMotion, onDone }: TutorialScreenProps) {
         <button
           type="button"
           onClick={onDone}
-          className="h-12 rounded-button bg-gold font-semibold text-ink animate-fade-in"
+          className="h-12 press press-gold rounded-button bg-gold font-semibold text-ink animate-fade-in"
         >
           Play today’s sky
         </button>

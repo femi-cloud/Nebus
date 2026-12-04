@@ -26,7 +26,7 @@ function LoadingScreen() {
       aria-busy="true"
     >
       <span className="h-2 w-2 animate-pulse rounded-full bg-starlight" />
-      <p className="label-mono animate-pulse text-xs text-haze">
+      <p className="label animate-pulse text-[13px] text-haze">
         Charting tonight’s sky
       </p>
     </main>
@@ -42,12 +42,12 @@ function ErrorScreen({
 }) {
   return (
     <main className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="label-mono text-xs text-haze">Clouds tonight</p>
+      <p className="label text-[13px] text-haze">Clouds tonight</p>
       <p className="max-w-xs text-sm text-starlight">{message}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="h-11 rounded-button border border-edge bg-night px-5 font-semibold text-starlight hover:border-haze"
+        className="h-11 press rounded-button border border-edge bg-night px-5 font-semibold text-starlight hover:border-haze"
       >
         Try again
       </button>
@@ -108,12 +108,12 @@ function PlayScreen({ game }: { game: SkyGame }) {
   return (
     <main className="mx-auto flex h-full w-full max-w-md flex-col gap-3 px-3 pb-4 pt-3">
       {!game.isToday && (
-        <p className="label-mono rounded-full border border-edge bg-night py-1.5 text-center text-[11px] text-haze">
+        <p className="label rounded-full border border-edge bg-night py-1.5 text-center text-[13px] text-haze">
           Archive sky · practice only
         </p>
       )}
       {game.isToday && game.mode === 'practice' && (
-        <p className="label-mono text-center text-[11px] text-haze">
+        <p className="label text-center text-[13px] text-haze">
           {game.blitz ? 'Blitz' : 'Practice'} · not ranked
         </p>
       )}
@@ -151,7 +151,7 @@ function PlayScreen({ game }: { game: SkyGame }) {
             <button
               type="button"
               onClick={login}
-              className="pointer-events-auto h-12 rounded-button bg-gold px-6 font-semibold text-ink"
+              className="pointer-events-auto h-12 press press-gold rounded-button bg-gold px-6 font-semibold text-ink"
             >
               Log in to play
             </button>
@@ -170,7 +170,7 @@ function TimeUpScreen({ game }: { game: SkyGame }) {
   const sky = game.sky;
   return (
     <main className="mx-auto flex h-full w-full max-w-md flex-col items-center justify-center gap-5 px-6 text-center animate-fade-in">
-      <p className="label-mono text-xs text-haze">Blitz · time’s up</p>
+      <p className="label text-[13px] text-haze">Blitz · time’s up</p>
       {sky && (
         <ShapeGlyph
           points={sky.shape.points}
@@ -179,16 +179,16 @@ function TimeUpScreen({ game }: { game: SkyGame }) {
         />
       )}
       <div>
-        <p className="font-display text-4xl font-bold leading-none">
+        <p className="font-display text-5xl font-semibold leading-none">
           {game.foundEdges.length}/{game.totalEdges}
         </p>
-        <p className="label-mono mt-1 text-[11px] text-haze">lines in 1:30</p>
+        <p className="label mt-1 text-[13px] text-haze">Lines in 1:30</p>
       </div>
       <div className="flex w-full flex-col gap-2">
         <button
           type="button"
           onClick={game.actions.startBlitz}
-          className="h-12 rounded-button bg-gold font-semibold text-ink"
+          className="h-12 press press-gold rounded-button bg-gold font-semibold text-ink"
         >
           Try Blitz again
         </button>
@@ -233,8 +233,8 @@ function App() {
           stars={game.sky.stars}
           clockOffset={game.clockOffset}
           busy={game.busy}
-          onShare={() => void game.actions.share()}
-          onJoin={() => void game.actions.join()}
+          onShare={(e) => void game.actions.share(e)}
+          onJoin={(e) => void game.actions.join(e)}
           onReplay={game.actions.replay}
           onBlitz={game.actions.startBlitz}
           blitz={game.blitz}

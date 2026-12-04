@@ -9,12 +9,12 @@ import type { SkyResponse } from '../shared/api';
 import { SparkIcon } from './components/Icons';
 import { SkyPreview } from './components/SkyPreview';
 import { TargetCard } from './components/TargetCard';
-import { api } from './lib/api';
+import { api, ApiRequestError } from './lib/api';
 import { formatSkyDate } from './lib/format';
 
 type LoadState =
   | { status: 'loading' }
-  | { status: 'error' }
+  | { status: 'error'; message: string }
   | { status: 'ready'; data: SkyResponse };
 
 function openGame(e: MouseEvent<HTMLButtonElement>): void {
@@ -34,6 +34,12 @@ function login(): void {
   }
 }
 
+function errorMessage(err: unknown): string {
+  if (err instanceof ApiRequestError && err.code === 'NO_SKY_FOR_POST')
+    return 'No sky is linked to this post.';
+  return 'Can’t reach the sky right now.';
+}
+
 function primaryAction(data: SkyResponse | null): {
   label: string;
   onClick: (e: MouseEvent<HTMLButtonElement>) => void;
@@ -51,19 +57,30 @@ function primaryAction(data: SkyResponse | null): {
 function Splash() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     let alive = true;
     api.getSky().then(
       (data) => alive && setState({ status: 'ready', data }),
-      () => alive && setState({ status: 'error' })
+      (err: unknown) =>
+        alive && setState({ status: 'error', message: errorMessage(err) })
     );
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
+
+  const retry = () => {
+    setState({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  };
 
   const data = state.status === 'ready' ? state.data : null;
-  const action = primaryAction(data);
+  const action =
+    state.status === 'error'
+      ? { label: 'Try again', onClick: retry }
+      : primaryAction(data);
   const streak = data?.user?.streak ?? 0;
 
   return (
@@ -76,18 +93,19 @@ function Splash() {
       )}
 
       <header className="relative flex items-center justify-between gap-2">
-        <p className="label-mono text-xs text-starlight">
-          Nebus
+        <p className="flex items-baseline gap-2">
+          <span className="font-display text-xl font-semibold text-starlight">
+            Nebus
+          </span>
           {data && (
-            <span className="text-haze">
-              {' '}
+            <span className="label text-[13px] text-haze">
               #{data.sky.number} · {formatSkyDate(data.sky.date)}
             </span>
           )}
         </p>
         {streak > 0 && (
           <span
-            className="label-mono flex items-center gap-1 rounded-full border border-edge bg-night px-2.5 py-1 text-[11px] text-gold"
+            className="label flex items-center gap-1 rounded-full border border-edge bg-night px-2.5 py-1 text-[13px] text-gold"
             aria-label={`${streak}-day streak`}
           >
             <SparkIcon size={13} />
@@ -100,17 +118,22 @@ function Splash() {
 
       <div className="relative flex flex-col gap-3">
         {data && !data.isToday && (
-          <p className="label-mono self-start rounded-full border border-edge bg-night px-3 py-1 text-[11px] text-haze">
+          <p className="label self-start rounded-full border border-edge bg-night px-3 py-1 text-[13px] text-haze">
             Archive sky
           </p>
         )}
         {data ? (
           <TargetCard shape={data.sky.shape} difficulty={data.sky.difficulty} />
+        ) : state.status === 'error' ? (
+          <p
+            role="alert"
+            className="flex h-[106px] items-center justify-center rounded-panel border border-edge bg-night px-4 text-center text-sm text-haze"
+          >
+            {state.message}
+          </p>
         ) : (
           <div
-            className={`h-[106px] rounded-panel border border-edge bg-night ${
-              state.status === 'loading' ? 'animate-pulse' : ''
-            }`}
+            className="h-[106px] animate-pulse rounded-panel border border-edge bg-night"
             aria-hidden="true"
           />
         )}
@@ -118,7 +141,7 @@ function Splash() {
           type="button"
           onClick={action.onClick}
           disabled={state.status === 'loading'}
-          className="h-12 rounded-button bg-gold font-semibold text-ink transition-opacity disabled:opacity-60"
+          className="h-12 press press-gold rounded-button bg-gold font-semibold text-ink disabled:opacity-60"
         >
           {action.label}
         </button>

@@ -20,18 +20,22 @@ import {
 import type { PlayMode } from '../../shared/types';
 
 // Mock switch -----------------------------------------------------------------
-// true: every call is answered by lib/mock.ts (fixed sky, solution known to the mock only).
+// Inside Reddit (devvit playtest or a real post) the Devvit runtime defines globalThis.devvit:
+// calls go to the real server. Anywhere else (plain `vite` in a browser) lib/mock.ts answers.
 // Override per load with ?mock=1 or ?mock=0 in the URL.
-// TODO(integration J7): set to false, then delete mock.ts.
-const DEFAULT_USE_MOCK = true;
+// TODO(J7): delete mock.ts once every route is live and playtested.
+export function insideDevvit(): boolean {
+  return (globalThis as { devvit?: unknown }).devvit !== undefined;
+}
 
 function readMockFlag(): boolean {
+  const fallback = !insideDevvit();
   try {
     const value = new URLSearchParams(window.location.search).get('mock');
-    if (value === null) return DEFAULT_USE_MOCK;
+    if (value === null) return fallback;
     return value !== '0';
   } catch {
-    return DEFAULT_USE_MOCK;
+    return fallback;
   }
 }
 
@@ -122,7 +126,14 @@ async function once<T>(
   if (!res.ok) {
     if (isApiError(body))
       throw new ApiRequestError(res.status, body.error, body.message);
-    throw new ApiRequestError(res.status, 'BAD_RESPONSE', `HTTP ${res.status}`);
+    // A bare 404 (no ApiError body) means the route is not deployed on the server yet.
+    throw new ApiRequestError(
+      res.status,
+      'BAD_RESPONSE',
+      res.status === 404
+        ? `${path.split('?')[0] ?? path} is not live on the server yet.`
+        : `HTTP ${res.status}`
+    );
   }
   return body as T;
 }

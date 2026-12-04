@@ -1,4 +1,5 @@
 # Nebus
+
 Nebus is a daily constellation puzzle for Reddit (Devvit Web, React, canvas). Every sky is generated from a seed and checked by a solver, so each puzzle has exactly one solution.
 
 ## Devvit React Starter
@@ -29,14 +30,13 @@ A starter to build web applications on Reddit's developer platform
 - `npm run login`: Logs your CLI into Reddit
 - `npm run type-check`: Type checks, lints, and prettifies your app
 
-
 ## Credits
 
 Constellation lines and star magnitudes come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD-3-Clause).
 
 Fonts, served locally from `public/fonts` and licensed under the [SIL Open Font License 1.1](https://openfontlicense.org):
 
-- [Space Grotesk](https://github.com/floriankarsten/space-grotesk) by Florian Karsten
+- [Fredoka](https://github.com/hafontia-zz/Fredoka) by Milena Brandão and Hafontia
 - [Inter](https://github.com/rsms/inter) by Rasmus Andersson
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) by JetBrains
 

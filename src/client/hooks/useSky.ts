@@ -2,7 +2,7 @@
 // hints, finale and result. Components stay presentational and read from this hook.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { showLoginPrompt, showToast } from '@devvit/web/client';
+import { canRunAsUser, showLoginPrompt, showToast } from '@devvit/web/client';
 import {
   toEdge,
   type ResultResponse,
@@ -10,7 +10,7 @@ import {
   type SkyResponse,
 } from '../../shared/api';
 import type { Edge, PlayMode, RunState, StarId } from '../../shared/types';
-import { ApiRequestError, api } from '../lib/api';
+import { ApiRequestError, api, insideDevvit } from '../lib/api';
 import type { MissFlash, PendingSegment } from '../lib/drawSky';
 import { edgeKey } from '../lib/geometry';
 import { FINALE_STEP_MS, MISS_FADE_MS } from '../lib/theme';
@@ -52,6 +52,20 @@ function toast(text: string): void {
     showToast(text);
   } catch {
     // Outside Reddit (mock dev), toasts are not available.
+  }
+}
+
+/**
+ * Asks Reddit whether the app may act as the player (comment, subscribe), showing the
+ * consent sheet if needed. Must run from the click that triggered the action.
+ * Outside Reddit, or on clients without the feature, the answer is yes.
+ */
+async function consentToActAsUser(event?: Event): Promise<boolean> {
+  if (!event || !insideDevvit()) return true;
+  try {
+    return await canRunAsUser(event);
+  } catch {
+    return true;
   }
 }
 
@@ -236,6 +250,7 @@ export function useSky() {
         case 'RUN_FINISHED':
         case 'RUN_NOT_STARTED':
         case 'BAD_SEQ':
+        case 'NOT_FINISHED':
           // Client and server disagree: resync from the server state.
           void load();
           return;
@@ -454,42 +469,56 @@ export function useSky() {
     return () => window.clearTimeout(id);
   }, [blitzDeadline, clearQueue, clockOffset, phase]);
 
-  const share = useCallback(async () => {
-    setBusy('share');
-    try {
-      await api.share();
-      setResult((r) => (r ? { ...r, shared: true } : r));
-      toast('Result shared in the comments');
-    } catch (err) {
-      if (err instanceof ApiRequestError && err.code === 'ALREADY_SHARED') {
-        setResult((r) => (r ? { ...r, shared: true } : r));
-      } else if (
-        err instanceof ApiRequestError &&
-        err.code === 'NOT_LOGGED_IN'
-      ) {
-        promptLogin();
-      } else {
-        flashNotice('Could not post the comment. Try again.');
+  const share = useCallback(
+    async (event?: Event) => {
+      if (!(await consentToActAsUser(event))) {
+        flashNotice('Allow Nebus to comment for you, then share again.');
+        return;
       }
-    } finally {
-      setBusy(null);
-    }
-  }, [flashNotice]);
+      setBusy('share');
+      try {
+        await api.share();
+        setResult((r) => (r ? { ...r, shared: true } : r));
+        toast('Result shared in the comments');
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.code === 'ALREADY_SHARED') {
+          setResult((r) => (r ? { ...r, shared: true } : r));
+        } else if (
+          err instanceof ApiRequestError &&
+          err.code === 'NOT_LOGGED_IN'
+        ) {
+          promptLogin();
+        } else {
+          flashNotice('Could not post the comment. Try again.');
+        }
+      } finally {
+        setBusy(null);
+      }
+    },
+    [flashNotice]
+  );
 
-  const join = useCallback(async () => {
-    setBusy('join');
-    try {
-      await api.join();
-      setResult((r) => (r ? { ...r, showJoin: false } : r));
-      toast('Joined. See you under tomorrow’s sky');
-    } catch (err) {
-      if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN')
-        promptLogin();
-      else flashNotice('Could not join right now.');
-    } finally {
-      setBusy(null);
-    }
-  }, [flashNotice]);
+  const join = useCallback(
+    async (event?: Event) => {
+      if (!(await consentToActAsUser(event))) {
+        flashNotice('Allow Nebus to join for you, then try again.');
+        return;
+      }
+      setBusy('join');
+      try {
+        await api.join();
+        setResult((r) => (r ? { ...r, showJoin: false } : r));
+        toast('Joined. See you under tomorrow’s sky');
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.code === 'NOT_LOGGED_IN')
+          promptLogin();
+        else flashNotice('Could not join right now.');
+      } finally {
+        setBusy(null);
+      }
+    },
+    [flashNotice]
+  );
 
   const foundEdges = run?.foundEdges ?? [];
   const user = data?.user ?? null;

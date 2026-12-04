@@ -38,7 +38,7 @@ function Timer({
     const shown = Math.ceil(left / 1000) * 1000;
     return (
       <span
-        className={`label-mono flex items-center gap-1 text-xs tracking-wider ${
+        className={`num flex items-center gap-1 text-xs ${
           left <= 10_000 ? 'font-bold text-starlight' : 'text-starlight'
         }`}
       >
@@ -53,7 +53,7 @@ function Timer({
     );
   }
   return (
-    <span className="label-mono flex items-center gap-1 text-xs tracking-wider text-starlight">
+    <span className="num flex items-center gap-1 text-xs text-starlight">
       <ClockIcon size={14} className="text-haze" />
       <span aria-label="Elapsed time">{formatDuration(elapsed)}</span>
     </span>
@@ -68,10 +68,10 @@ export function TopBar(props: TopBarProps) {
         <ShapeGlyph points={shape.points} edges={shape.edges} size={36} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-base font-bold leading-tight">
+        <p className="truncate font-display text-lg font-semibold leading-tight">
           {shape.name}
         </p>
-        <p className="label-mono text-[11px] text-haze">
+        <p className="label text-[13px] text-haze">
           {found}/{total} lines
         </p>
       </div>
@@ -83,7 +83,7 @@ export function TopBar(props: TopBarProps) {
           limitMs={props.limitMs}
         />
         <span
-          className="label-mono flex items-center gap-1 text-xs tracking-wider text-haze"
+          className="num flex items-center gap-1 text-xs text-haze"
           aria-label={`${misses} ${misses === 1 ? 'miss' : 'misses'}`}
         >
           <MissIcon size={14} />
