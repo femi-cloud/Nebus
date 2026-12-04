@@ -13,10 +13,10 @@ Référence complète : `docs/Nebus_cahier_des_charges.md` (v2). En cas de doute
 
 ## Qui possède quoi (ne jamais modifier hors de sa zone)
 
-| | A : Loan (serveur et contenu) | B : Femi (client et design) |
-| --- | --- | --- |
-| Dossiers | `src/server/**`, `scripts/**`, `src/shared/data/**` | `src/client/**`, `public/**` |
-| Config | `devvit.json` | `index.css`, `splash.html`, `game.html` |
+|          | A : Loan (serveur et contenu)                       | B : Femi (client et design)             |
+| -------- | --------------------------------------------------- | --------------------------------------- |
+| Dossiers | `src/server/**`, `scripts/**`, `src/shared/data/**` | `src/client/**`, `public/**`            |
+| Config   | `devvit.json`                                       | `index.css`, `splash.html`, `game.html` |
 
 Zone commune : `src/shared/types.ts`, `src/shared/api.ts`. Toute modif se fait dans une PR à part, approuvée par les deux. Ajouter un champ optionnel : OK. Renommer, supprimer, changer un sens : accord obligatoire. Si une tâche semble exiger de changer le contrat, s'arrêter et le signaler au lieu de le contourner.
 
@@ -56,7 +56,9 @@ Tokens : Ink #0A0F24, Night #131A36, Edge #232C52, Starlight #EEF0F7, Haze #A3AB
 Mettre à jour cette section à chaque fin de journée.
 
 - 2 déc (J3) : contrats v2 figés (`/api/start`, `/api/join`, `seq`, coordonnées 320 × 480, densité 40 / 45 / 50 / 54). Intégration 1 prévue aujourd'hui : partie jouable de bout en bout sur le vrai serveur.
-- Prochain jalon : J4 (3 déc) streak, stats, `/api/result`, écrans Result et Start.
+- 3 déc (J4) : serveur complet (7 routes), client branché sur le vrai serveur, premier playtest.
+- 4 déc (J5) : après le playtest, densité ramenée à 34 / 38 / 42 / 46 étoiles (marge des leurres 24, comme la figure), vignette orientée jusqu'au niveau 3. Ajouts : raté tiède (`nearMiss`), taille réelle (`span`, niveaux 1 à 3), joueurs du jour (`today`), commentaire épinglé quotidien, Flawless dans le partage, voile anti-spam, son et vibrations, ciel réel et « See it tonight » sur Result, Demo Tour côté client. Polices : Fredoka, Inter, JetBrains Mono pour les chiffres.
+- Prochain jalon : J6 (5 déc) playtest à deux comptes (`docs/playtest-checklist.md`), partie serveur du Demo Tour. État détaillé : `docs/recap-soumission.md`.
 
 ## À vérifier dans la doc Devvit Web avant de s'appuyer dessus
 
