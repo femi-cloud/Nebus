@@ -6,8 +6,9 @@ import { submitPost } from './reddit';
 export const scheduler = new Hono();
 
 /**
- * INTERNAL.dailySky, every day at 00:00 UTC (devvit.json): today's sky and post,
- * then tomorrow's sky ahead of time. Idempotent: a second run changes nothing.
+ * INTERNAL.dailySky, every hour on the hour (devvit.json): the 00:00 UTC run posts
+ * today's sky and generates tomorrow's; the other runs change nothing (idempotent)
+ * but repair a missed or failed midnight run within the hour, with nobody around.
  */
 scheduler.post('/daily-sky', async (c) => {
   try {

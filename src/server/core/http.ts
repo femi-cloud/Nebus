@@ -1,4 +1,8 @@
-import { ERROR_STATUS, type ApiError, type ErrorCode } from '../../shared/api';
+import {
+  ERROR_STATUS,
+  type ApiError,
+  type ErrorCode,
+} from '../../shared/api.ts';
 
 /**
  * Error response of the contract: ApiError body, status from ERROR_STATUS (invariant 5).

@@ -20,8 +20,8 @@
   "menu": {
     "items": [
       {
-        "label": "Create a new post",
-        "description": "nebus-sky",
+        "label": "Post today's Nebus sky",
+        "description": "Opens today's post, creating it if needed",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/create-post"
@@ -43,7 +43,7 @@
     "tasks": {
       "daily-sky": {
         "endpoint": "/internal/scheduler/daily-sky",
-        "cron": "0 0 * * *"
+        "cron": "0 * * * *"
       }
     }
   },

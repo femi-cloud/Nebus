@@ -34,6 +34,12 @@ api.onError((error) => {
   return apiError('INTERNAL', 'Unexpected server error');
 });
 
+// Unknown route or wrong method: still an ApiError (invariant 5). The contract has no
+// "not found" code; INTERNAL matches what the client mock answers in that case.
+api.notFound((c) =>
+  apiError('INTERNAL', `No route ${c.req.method} ${c.req.path}`)
+);
+
 /** The sky of the current post, or the NO_SKY_FOR_POST error to send. */
 const currentSky = async (): Promise<SkyRecord | Response> => {
   const { postId } = context;
