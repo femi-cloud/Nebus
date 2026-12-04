@@ -17,7 +17,7 @@ export const MISS_FADE_MS = 600;
 export const NEAR_MISS_FADE_MS = 1200;
 
 /** No line found for this long: the hint button starts to pulse. */
-export const STUCK_AFTER_MS = 40_000;
+export const STUCK_AFTER_MS = 30_000;
 
 /** Anti-spam veil: this many misses within SPAM_WINDOW_MS cloud the sky for VEIL_MS. */
 export const SPAM_MISSES = 3;
