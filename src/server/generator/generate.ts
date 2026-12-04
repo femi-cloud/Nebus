@@ -24,6 +24,7 @@ import { difficultyScore } from './difficulty.ts';
 import {
   DECOY_MARGIN,
   LEVELS,
+  SKY_ORIENTED_MAX_LEVEL,
   MAX_REPAIRS,
   MAX_SEED_TRIES,
   MIN_STAR_DISTANCE,
@@ -479,17 +480,17 @@ const attempt = (
   ).length;
   const localDensity = Math.round((around / k) * 100) / 100;
 
+  const skyOriented = level <= SKY_ORIENTED_MAX_LEVEL;
   const preview: ShapePreview = {
     id: shape.id,
     name: shape.name,
     starCount: k,
     edgeCount: shape.edges.length,
-    points:
-      level <= 2
-        ? orientPreview(shape.points, figure.transform.angleDeg)
-        : shape.points.map((p) => ({ x: p.x, y: p.y })),
+    points: skyOriented
+      ? orientPreview(shape.points, figure.transform.angleDeg)
+      : shape.points.map((p) => ({ x: p.x, y: p.y })),
     edges: shape.edges,
-    orientation: level <= 2 ? 'sky' : 'canonical',
+    orientation: skyOriented ? 'sky' : 'canonical',
     credit: shape.credit,
   };
 

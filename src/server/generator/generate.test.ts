@@ -14,6 +14,7 @@ import {
   SHAPE_COOLDOWN_DAYS,
   SKY_HEIGHT,
   SKY_MARGIN,
+  SKY_ORIENTED_MAX_LEVEL,
   SKY_WIDTH,
 } from './params.ts';
 import { getShape, SHAPES, type ShapeDef } from './shapes.ts';
@@ -111,6 +112,22 @@ void test('30 consecutive days: star count, bounds and spacing', () => {
   }
 });
 
+void test('no border band holds decoys only (invariant 1)', () => {
+  // A star closer to the border than the figure's margin would be a sure decoy.
+  assert.ok(DECOY_MARGIN >= SKY_MARGIN);
+  for (const { date, sky } of days) {
+    for (const star of sky.stars) {
+      const border = Math.min(
+        star.x,
+        star.y,
+        SKY_WIDTH - star.x,
+        SKY_HEIGHT - star.y
+      );
+      assert.ok(border >= SKY_MARGIN, `${date} star ${star.id}`);
+    }
+  }
+});
+
 void test('30 consecutive days: exactly one copy of the figure, and the planted near matches', () => {
   for (const { date, level, shape, sky } of days) {
     assert.ok(isUnique(sky.stars, shape), date);
@@ -156,7 +173,7 @@ void test('30 consecutive days: the solution, ids and preview do not leak and ar
     assert.ok(
       preview.points.every((p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)
     );
-    if (level <= 2) {
+    if (level <= SKY_ORIENTED_MAX_LEVEL) {
       assert.equal(preview.orientation, 'sky', date);
       // Same edge directions as in the sky.
       const stars = figureStars(sky);

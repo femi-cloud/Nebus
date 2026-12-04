@@ -32,7 +32,7 @@ void test('ensureSky generates, stores and reads back the same record', async ()
   assert.equal(made.date, DAY);
   assert.equal(made.sky.number, skyNumber(DAY));
   assert.equal(made.level, 3); // a Thursday
-  assert.equal(made.sky.stars.length, 50);
+  assert.equal(made.sky.stars.length, 42);
   assert.equal(made.postId, null);
   assert.ok(hashes.get(KEYS.sky(DAY))?.has('sky'));
   // Nothing secret in the public part.

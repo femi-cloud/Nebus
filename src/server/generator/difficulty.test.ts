@@ -23,12 +23,12 @@ void test('levels follow the UTC weekday', () => {
   assert.deepEqual(week.map(levelForDate), [1, 2, 2, 3, 3, 4, 4]);
   assert.deepEqual(paramsForDate('2026-12-07'), {
     level: 1,
-    stars: 40,
+    stars: 34,
     nearMatches: 0,
   });
   assert.deepEqual(paramsForDate('2026-12-13'), {
     level: 4,
-    stars: 54,
+    stars: 46,
     nearMatches: 3,
   });
 });
@@ -81,10 +81,10 @@ void test('pickShape falls back to the closest level, the easier one on a tie', 
 });
 
 void test('difficultyScore grows with stars, planted copies and crowding', () => {
-  const base = { starCount: 40, plantedCopies: 0, localDensity: 0 };
-  assert.equal(difficultyScore(base), 40);
+  const base = { starCount: 34, plantedCopies: 0, localDensity: 0 };
+  assert.equal(difficultyScore(base), 34);
   assert.ok(
-    difficultyScore({ ...base, starCount: 54 }) > difficultyScore(base)
+    difficultyScore({ ...base, starCount: 46 }) > difficultyScore(base)
   );
   assert.ok(
     difficultyScore({ ...base, plantedCopies: 3 }) > difficultyScore(base)

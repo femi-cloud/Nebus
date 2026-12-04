@@ -79,8 +79,7 @@ export type DifficultyInputs = {
 
 /**
  * Calibration metric stored with the sky (not sent to the client): higher is harder.
- * Roughly 40 for an empty Monday sky, 100+ for a crowded weekend. To recalibrate after
- * the day-8 playtest.
+ * Roughly 34 for an empty Monday sky, 90+ for a crowded weekend.
  */
 export const difficultyScore = ({
   starCount,
