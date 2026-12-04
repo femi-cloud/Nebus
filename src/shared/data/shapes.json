@@ -11,6 +11,14 @@
       "credit": null,
       "difficulty": 1,
       "fact": "The smallest of the 88 constellations, and it appears on several national flags.",
+      "observe": {
+        "bestMonth": 5,
+        "latitudes": [
+          -90,
+          20
+        ],
+        "pointer": "Follow the two bright Pointers, Alpha and Beta Centauri, to the small cross."
+      },
       "stars": [
         {
           "x": 0.1528,
@@ -56,6 +64,14 @@
       "credit": null,
       "difficulty": 1,
       "fact": "Its brightest star, Vega, was the North Star about 14,000 years ago and will be again.",
+      "observe": {
+        "bestMonth": 8,
+        "latitudes": [
+          -40,
+          90
+        ],
+        "pointer": "Vega, the brightest corner of the Summer Triangle, with a small parallelogram beside it."
+      },
       "stars": [
         {
           "x": 0.6031,
@@ -133,6 +149,14 @@
       "credit": null,
       "difficulty": 1,
       "fact": "Its W shape circles the North Star and never sets for most of Europe.",
+      "observe": {
+        "bestMonth": 11,
+        "latitudes": [
+          -20,
+          90
+        ],
+        "pointer": "A bright W on the other side of Polaris from the Big Dipper."
+      },
       "stars": [
         {
           "x": 0.0,
@@ -192,6 +216,14 @@
       "credit": null,
       "difficulty": 2,
       "fact": "Home of T Coronae Borealis, a star that flares up to naked-eye brightness about every 80 years.",
+      "observe": {
+        "bestMonth": 7,
+        "latitudes": [
+          -50,
+          90
+        ],
+        "pointer": "A small arc of stars halfway between Arcturus and Vega."
+      },
       "stars": [
         {
           "x": 0.8406,
@@ -271,6 +303,14 @@
       "credit": null,
       "difficulty": 2,
       "fact": "Altair, its brightest star, spins so fast that it is flattened at the poles.",
+      "observe": {
+        "bestMonth": 8,
+        "latitudes": [
+          -75,
+          90
+        ],
+        "pointer": "Altair, the southern corner of the Summer Triangle, between two fainter stars."
+      },
       "stars": [
         {
           "x": 0.3425,
@@ -348,6 +388,14 @@
       "credit": null,
       "difficulty": 2,
       "fact": "Polaris, at the tip of its handle, sits less than one degree from the north celestial pole.",
+      "observe": {
+        "bestMonth": 6,
+        "latitudes": [
+          -10,
+          90
+        ],
+        "pointer": "The Big Dipper's two pointer stars lead to Polaris, the tip of its handle."
+      },
       "stars": [
         {
           "x": 0.4592,
@@ -421,6 +469,14 @@
       "credit": null,
       "difficulty": 2,
       "fact": "Follow the two stars at the end of its bowl to find Polaris.",
+      "observe": {
+        "bestMonth": 4,
+        "latitudes": [
+          -30,
+          90
+        ],
+        "pointer": "Seven bright stars shaped like a ladle, high in the northern sky."
+      },
       "stars": [
         {
           "x": 0.5943,
@@ -504,6 +560,14 @@
       "credit": null,
       "difficulty": 3,
       "fact": "Deneb, the swan's tail, is one of the most luminous stars visible to the naked eye.",
+      "observe": {
+        "bestMonth": 9,
+        "latitudes": [
+          -40,
+          90
+        ],
+        "pointer": "Deneb, a corner of the Summer Triangle, heads a cross along the Milky Way."
+      },
       "stars": [
         {
           "x": 0.0287,
@@ -593,6 +657,14 @@
       "credit": null,
       "difficulty": 3,
       "fact": "The Leonid meteor shower seems to come from Leo every November.",
+      "observe": {
+        "bestMonth": 4,
+        "latitudes": [
+          -65,
+          90
+        ],
+        "pointer": "Follow the Big Dipper's pointer stars away from Polaris to a backward question mark."
+      },
       "stars": [
         {
           "x": 0.8396,
@@ -666,6 +738,14 @@
       "credit": null,
       "difficulty": 3,
       "fact": "Arcturus is the brightest star of the northern celestial hemisphere.",
+      "observe": {
+        "bestMonth": 6,
+        "latitudes": [
+          -50,
+          90
+        ],
+        "pointer": "Follow the arc of the Big Dipper's handle to orange Arcturus."
+      },
       "stars": [
         {
           "x": 0.7001,
@@ -749,6 +829,14 @@
       "credit": null,
       "difficulty": 2,
       "fact": "The Pleiades and the Hyades, two famous star clusters, both sit in Taurus.",
+      "observe": {
+        "bestMonth": 1,
+        "latitudes": [
+          -65,
+          90
+        ],
+        "pointer": "Follow Orion's belt away from Sirius to orange Aldebaran."
+      },
       "stars": [
         {
           "x": 1.0,
@@ -808,6 +896,14 @@
       "credit": null,
       "difficulty": 3,
       "fact": "Castor looks like one star but is a system of six stars.",
+      "observe": {
+        "bestMonth": 2,
+        "latitudes": [
+          -60,
+          90
+        ],
+        "pointer": "Draw a line from Rigel through Betelgeuse to reach Castor and Pollux."
+      },
       "stars": [
         {
           "x": 0.985,
@@ -917,6 +1013,14 @@
       "credit": null,
       "difficulty": 4,
       "fact": "Betelgeuse, its red shoulder, is a supergiant that will one day explode as a supernova.",
+      "observe": {
+        "bestMonth": 1,
+        "latitudes": [
+          -75,
+          85
+        ],
+        "pointer": "Three bright stars in a row mark the belt, between red Betelgeuse and blue Rigel."
+      },
       "stars": [
         {
           "x": 0.7571,
@@ -990,6 +1094,14 @@
       "credit": null,
       "difficulty": 4,
       "fact": "Antares means rival of Mars, after its red color.",
+      "observe": {
+        "bestMonth": 7,
+        "latitudes": [
+          -90,
+          40
+        ],
+        "pointer": "A long curved hook of stars with red Antares at its heart."
+      },
       "stars": [
         {
           "x": 0.9251,
@@ -1069,6 +1181,14 @@
       "credit": null,
       "difficulty": 4,
       "fact": "The center of our galaxy lies just beyond the spout of the Teapot.",
+      "observe": {
+        "bestMonth": 8,
+        "latitudes": [
+          -90,
+          55
+        ],
+        "pointer": "Just east of the Scorpion's tail, where the Milky Way is brightest."
+      },
       "stars": [
         {
           "x": 1.0,

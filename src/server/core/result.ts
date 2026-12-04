@@ -2,6 +2,7 @@
 import type { ResultResponse, SkyTeaser } from '../../shared/api.ts';
 import { buildShareText } from '../../shared/api.ts';
 import { flairOfWin } from './flair.ts';
+import { observeFor } from './observe.ts';
 import { nextDay } from './post.ts';
 import { readRun, runStats, type Outcome, type Player } from './run.ts';
 import { readSky } from './sky.ts';
@@ -38,6 +39,7 @@ export const getResult = async (
   const { sky } = record;
   const stats = runStats(run);
   const ranked = mode === 'ranked';
+  const observe = observeFor(sky.shape.id, now);
 
   const [user, rank, histogram, sharedId, flair, tomorrow] = await Promise.all([
     readUser(store, userId, '', utcDay(now)),
@@ -60,6 +62,7 @@ export const getResult = async (
       shapeName: sky.shape.name,
       credit: sky.shape.credit,
       fact: record.fact,
+      ...(observe && { observe }),
       solution: record.solution,
       stats,
       rank,

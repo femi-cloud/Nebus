@@ -47,6 +47,27 @@ SELECTION = [
      "The center of our galaxy lies just beyond the spout of the Teapot."),
 ]
 
+# Real-sky observation data, keyed by shape id: best month at 9 pm, visible latitude
+# band [south, north], and a pointer sentence. From the Wikipedia infobox of each IAU
+# constellation. Copied into each shape as "observe".
+OBSERVE = {
+    "cru": (5, (-90, 20), "Follow the two bright Pointers, Alpha and Beta Centauri, to the small cross."),
+    "lyr": (8, (-40, 90), "Vega, the brightest corner of the Summer Triangle, with a small parallelogram beside it."),
+    "cas": (11, (-20, 90), "A bright W on the other side of Polaris from the Big Dipper."),
+    "crb": (7, (-50, 90), "A small arc of stars halfway between Arcturus and Vega."),
+    "aql": (8, (-75, 90), "Altair, the southern corner of the Summer Triangle, between two fainter stars."),
+    "umi": (6, (-10, 90), "The Big Dipper's two pointer stars lead to Polaris, the tip of its handle."),
+    "uma": (4, (-30, 90), "Seven bright stars shaped like a ladle, high in the northern sky."),
+    "cyg": (9, (-40, 90), "Deneb, a corner of the Summer Triangle, heads a cross along the Milky Way."),
+    "leo": (4, (-65, 90), "Follow the Big Dipper's pointer stars away from Polaris to a backward question mark."),
+    "boo": (6, (-50, 90), "Follow the arc of the Big Dipper's handle to orange Arcturus."),
+    "tau": (1, (-65, 90), "Follow Orion's belt away from Sirius to orange Aldebaran."),
+    "gem": (2, (-60, 90), "Draw a line from Rigel through Betelgeuse to reach Castor and Pollux."),
+    "ori": (1, (-75, 85), "Three bright stars in a row mark the belt, between red Betelgeuse and blue Rigel."),
+    "sco": (7, (-90, 40), "A long curved hook of stars with red Antares at its heart."),
+    "sgr": (8, (-90, 55), "Just east of the Scorpion's tail, where the Milky Way is brightest."),
+}
+
 # Hand-drawn figures (HIP id pairs) where automatic simplification loses the classic outline.
 OVERRIDES = {
     # Orion: head, shoulders, belt, feet.
@@ -276,6 +297,8 @@ for sid, name, const, diff, keep, fact in SELECTION:
     shapes.append({
         "id": sid, "name": name, "constellation": const, "source": "real",
         "credit": None, "difficulty": diff, "fact": fact,
+        "observe": {"bestMonth": OBSERVE[sid][0], "latitudes": list(OBSERVE[sid][1]),
+                    "pointer": OBSERVE[sid][2]},
         "stars": stars, "edges": [list(e) for e in new_edges],
     })
     report.append((sid, len(stars), len(new_edges), is_connected(len(stars), new_edges),

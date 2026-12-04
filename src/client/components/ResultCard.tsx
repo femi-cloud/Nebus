@@ -20,6 +20,7 @@ import {
   SparkIcon,
 } from './Icons';
 import { MissHistogram } from './MissHistogram';
+import { ObserveBlock } from './ObserveBlock';
 import { ShapeGlyph } from './ShapeGlyph';
 
 interface ResultCardProps {
@@ -140,6 +141,7 @@ export function ResultCard(props: ResultCardProps) {
               {result.fact}
             </p>
           )}
+          {result.observe && <ObserveBlock observe={result.observe} />}
         </div>
       </div>
 

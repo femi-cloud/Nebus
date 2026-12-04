@@ -9,6 +9,8 @@ export type ShapeDef = {
   credit: ShapeCredit;
   /** One educational line for real constellations, null otherwise. */
   fact: string | null;
+  /** Where and when to see the real constellation; null for invented and player shapes. */
+  observe: ShapeObserve | null;
   /** Level the shape is meant for, 1 (easy) to 4 (hard). */
   difficulty: Difficulty;
   /** Figure stars in the unit square, x right, y down. */
@@ -17,6 +19,29 @@ export type ShapeDef = {
   mags: number[];
   /** Pairs of indices into `points`. */
   edges: (readonly [number, number])[];
+};
+
+/** Static part of ObserveInfo (inSeasonNow is computed per request). */
+export type ShapeObserve = {
+  bestMonth: number;
+  latitudes: readonly [number, number];
+  pointer: string;
+};
+
+const toObserve = (
+  raw: (typeof library.shapes)[number]
+): ShapeObserve | null => {
+  const o = 'observe' in raw ? raw.observe : undefined;
+  if (!o) return null;
+  const [south, north] = o.latitudes;
+  if (south === undefined || north === undefined) {
+    throw new Error(`Shape "${raw.id}" has a bad latitude band`);
+  }
+  return {
+    bestMonth: o.bestMonth,
+    latitudes: [south, north],
+    pointer: o.pointer,
+  };
 };
 
 const isDifficulty = (n: number): n is Difficulty =>
@@ -39,6 +64,7 @@ const toShape = (raw: (typeof library.shapes)[number]): ShapeDef => {
     name: raw.name,
     credit: toCredit(raw.source, raw.credit),
     fact: raw.fact,
+    observe: toObserve(raw),
     difficulty: raw.difficulty,
     points: raw.stars.map(({ x, y }) => ({ x, y })),
     mags: raw.stars.map(({ mag }) => mag),

@@ -484,6 +484,17 @@ function handleResult(
     shapeName: sky.pub.shape.name,
     credit: sky.pub.shape.credit,
     fact: 'Its two end stars point toward Polaris, the North Star.',
+    observe: {
+      bestMonth: 4,
+      latitudes: [-30, 90],
+      pointer:
+        'Seven bright stars shaped like a ladle, high in the northern sky.',
+      // Same rule as the server: within one month of the current month, around the year.
+      inSeasonNow: (() => {
+        const d = Math.abs(4 - (new Date().getUTCMonth() + 1)) % 12;
+        return Math.min(d, 12 - d) <= 1;
+      })(),
+    },
     solution: sky.solution,
     stats,
     rank: ranked

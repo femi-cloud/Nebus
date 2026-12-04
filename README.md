@@ -30,6 +30,7 @@ Built with Devvit Web for Reddit's Game of the Day hackathon.
   - How many misses the others needed.
   - Your streak.
   - A teaser of tomorrow's sky (figure size and difficulty, never the shape).
+- **From the puzzle to the real sky.** After the win, each real constellation shows when it is best seen, from which latitudes, and how to find it from a well-known neighbor. A gold badge says when it is in tonight's sky this month.
 - **First-visit tutorial.** A three-star practice sky, judged in the browser, playable even when logged out.
 - **15 constellations**, most of them real (Orion, Cassiopeia, Southern Cross, Big Dipper...), each with a short fact revealed on the result screen.
 - **Four sky levels.** From a gentle sky of 40 stars to a deep sky of 54 stars with partial copies of the figure as decoys.
@@ -81,6 +82,8 @@ To create a post on the test subreddit, use the subreddit menu entry **Post toda
 ## Credits
 
 Constellation lines and star magnitudes come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD-3-Clause).
+
+Observation data (best month at 9 pm, visible latitude band) comes from the Wikipedia article of each IAU constellation ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The finding tips are our own wording.
 
 Fonts, served locally from `public/fonts` and licensed under the [SIL Open Font License 1.1](https://openfontlicense.org):
 

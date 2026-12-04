@@ -169,3 +169,15 @@ export interface DayRank {
   /** Share of other players ranked strictly below. Null when players < 2. */
   betterThanPct: number | null;
 }
+
+/** Where and when to find the real constellation. Static data, no player location involved. */
+export interface ObserveInfo {
+  /** Month (1-12) when the constellation is highest around 9 pm local time. */
+  bestMonth: number;
+  /** Visible from this latitude band, in degrees (north positive): [southern limit, northern limit]. */
+  latitudes: readonly [number, number];
+  /** One short sentence to find it from a well-known neighbor. English. */
+  pointer: string;
+  /** True when bestMonth is within 1 month of the current server month. */
+  inSeasonNow: boolean;
+}

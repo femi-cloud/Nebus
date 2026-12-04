@@ -9,6 +9,7 @@ import type {
   Difficulty,
   Edge,
   HintReveal,
+  ObserveInfo,
   PlayMode,
   ResultStats,
   RunState,
@@ -150,6 +151,8 @@ export interface ResultResponse {
   credit: ShapeCredit;
   /** One educational line for real constellations, null otherwise. */
   fact: string | null;
+  /** Real-sky observation info for real constellations, absent otherwise. */
+  observe?: ObserveInfo;
   solution: Edge[];
   stats: ResultStats;
   rank: DayRank | null;
