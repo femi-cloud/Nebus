@@ -172,10 +172,23 @@ function PlayScreen({ game }: { game: SkyGame }) {
           finaleAt={game.finaleAt}
           ghost={ghost}
           reducedMotion={game.reducedMotion}
-          interactive={game.phase === 'play'}
+          interactive={game.phase === 'play' && !game.veiled}
           onTouch={game.actions.touch}
           onSegment={game.actions.submitSegment}
         />
+        {game.veiled && (
+          <div
+            className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-panel bg-ink/75 px-6 animate-fade-in"
+            role="status"
+          >
+            <p className="max-w-60 text-center font-display text-xl font-semibold text-starlight">
+              Take a breath.
+              <span className="mt-1 block font-sans text-sm font-normal text-haze">
+                Look for the shape first, then trace.
+              </span>
+            </p>
+          </div>
+        )}
         {peek && (
           <div
             className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-1 rounded-panel border border-edge bg-night/90 p-3 animate-fade-in"

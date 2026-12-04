@@ -26,7 +26,10 @@ import {
   FINALE_STEP_MS,
   MISS_FADE_MS,
   NEAR_MISS_FADE_MS,
+  SPAM_MISSES,
+  SPAM_WINDOW_MS,
   STUCK_AFTER_MS,
+  VEIL_MS,
 } from '../lib/theme';
 import {
   hasSeenTutorialLocally,
@@ -122,6 +125,11 @@ export function useSky() {
    * Join button instead.
    */
   const [joinBlocked, setJoinBlocked] = useState(false);
+  /**
+   * Anti-spam: after SPAM_MISSES quick misses the sky clouds over for VEIL_MS. Pure UX,
+   * no effect on the score: it breaks the rhythm of random tracing.
+   */
+  const [veiled, setVeiled] = useState(false);
   /** Progress key for which the "stuck" delay elapsed (see `stuck` below). */
   const [stuckKey, setStuckKey] = useState<string | null>(null);
 
@@ -134,6 +142,9 @@ export function useSky() {
   const sendingRef = useRef(false);
   const startRef = useRef<Promise<boolean> | null>(null);
   const missIdRef = useRef(0);
+  /** performance.now() of recent misses, for the anti-spam veil. */
+  const recentMissesRef = useRef<number[]>([]);
+  const veiledRef = useRef(false);
   /** Bumped whenever the run is reset, so in-flight responses of an old run are ignored. */
   const genRef = useRef(0);
   const reducedRef = useRef(reducedMotion);
@@ -337,6 +348,22 @@ export function useSky() {
           if (soundRef.current) playNearMiss();
           flashNotice('Close: one of those two stars is in the figure');
         }
+        // Several misses in a few seconds: random tracing. Cloud the sky briefly.
+        const now = performance.now();
+        const recent = [
+          ...recentMissesRef.current.filter((t) => now - t < SPAM_WINDOW_MS),
+          now,
+        ];
+        recentMissesRef.current = recent;
+        if (recent.length >= SPAM_MISSES && !veiledRef.current) {
+          recentMissesRef.current = [];
+          veiledRef.current = true;
+          setVeiled(true);
+          window.setTimeout(() => {
+            veiledRef.current = false;
+            setVeiled(false);
+          }, VEIL_MS);
+        }
       }
     },
     [flashNotice]
@@ -432,6 +459,8 @@ export function useSky() {
         return;
       }
       if (runRef.current?.status === 'won') return;
+      // A drag released during the veil is dropped: no request, no miss.
+      if (veiledRef.current) return;
       const edge = toEdge(a, b);
       const key = edgeKey(edge);
       // Already found: no request, no penalty.
@@ -617,6 +646,7 @@ export function useSky() {
     soundOn,
     stuck,
     joinBlocked,
+    veiled,
     showTutorial:
       phase === 'play' &&
       !tutorialDone &&
