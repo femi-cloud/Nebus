@@ -11,6 +11,8 @@ import { SkyPreview } from './components/SkyPreview';
 import { TargetCard } from './components/TargetCard';
 import { api, ApiRequestError } from './lib/api';
 import { formatSkyDate } from './lib/format';
+import { STEPS, isTourDone, markTourDone } from './tour/steps';
+import { TourOverlay } from './tour/TourOverlay';
 
 type LoadState =
   | { status: 'loading' }
@@ -60,6 +62,7 @@ function primaryAction(data: SkyResponse | null): {
 } {
   if (!data) return { label: 'Start observing', onClick: openGame };
   if (!data.user) return { label: 'Log in to play', onClick: login };
+  if (data.demo) return { label: 'Start observing', onClick: openGame };
   if (!data.isToday) return { label: 'Play archive sky', onClick: openGame };
   if (data.rankedRun?.status === 'won')
     return { label: 'See your result', onClick: openGame };
@@ -72,6 +75,8 @@ function Splash() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   const [attempt, setAttempt] = useState(0);
+  /** Demo Tour, feed part: step 1 (the card), then step 2 (the Start button). */
+  const [tourStep, setTourStep] = useState<1 | 2 | 'done'>(1);
 
   useEffect(() => {
     let alive = true;
@@ -95,8 +100,21 @@ function Splash() {
     state.status === 'error'
       ? { label: 'Try again', onClick: retry }
       : primaryAction(data);
-  const streak = data?.user?.streak ?? 0;
+  const streak = data?.demo ? 0 : (data?.user?.streak ?? 0);
   const pulse = pulseLine(data);
+  const touring =
+    data?.demo !== undefined &&
+    tourStep !== 'done' &&
+    !isTourDone(data.sky.date);
+  const skipTour = () => {
+    if (data) markTourDone(data.sky.date);
+    setTourStep('done');
+  };
+  const onPrimary = (e: MouseEvent<HTMLButtonElement>) => {
+    // Step 2 passes when the game opens; the rest of the tour runs in the game view.
+    if (touring) setTourStep('done');
+    action.onClick(e);
+  };
 
   return (
     <main className="relative flex h-full flex-col overflow-hidden px-4 pb-4 pt-3">
@@ -132,14 +150,19 @@ function Splash() {
       <div className="relative flex-1" />
 
       <div className="relative flex flex-col gap-3">
-        {data && !data.isToday && (
+        {data && !data.isToday && !data.demo && (
           <p className="label self-start rounded-full border border-edge bg-night px-3 py-1 text-[13px] text-haze">
             Archive sky
           </p>
         )}
         {pulse && <p className="label text-[13px] text-haze">{pulse}</p>}
         {data ? (
-          <TargetCard shape={data.sky.shape} difficulty={data.sky.difficulty} />
+          <div data-tour="card">
+            <TargetCard
+              shape={data.sky.shape}
+              difficulty={data.sky.difficulty}
+            />
+          </div>
         ) : state.status === 'error' ? (
           <p
             role="alert"
@@ -155,13 +178,23 @@ function Splash() {
         )}
         <button
           type="button"
-          onClick={action.onClick}
+          onClick={onPrimary}
           disabled={state.status === 'loading'}
+          data-tour="start"
           className="h-12 press press-gold rounded-button bg-gold font-semibold text-ink disabled:opacity-60"
         >
           {action.label}
         </button>
       </div>
+
+      {touring && (
+        <TourOverlay
+          step={STEPS[tourStep]}
+          bubble={STEPS[tourStep].bubble}
+          onAdvance={() => setTourStep(2)}
+          onSkip={skipTour}
+        />
+      )}
     </main>
   );
 }

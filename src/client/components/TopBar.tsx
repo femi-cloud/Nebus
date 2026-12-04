@@ -71,6 +71,7 @@ export function TopBar(props: TopBarProps) {
       <button
         type="button"
         onClick={props.onShowFigure}
+        data-tour="figure"
         aria-label={`Show the ${shape.name} figure larger`}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-edge bg-ink transition-colors hover:border-haze"
       >

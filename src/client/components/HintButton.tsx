@@ -24,6 +24,7 @@ export function HintButton({
     <button
       type="button"
       onClick={onClick}
+      data-tour="hint"
       disabled={off}
       aria-label={left === 0 ? 'No hints left' : `Use a hint, ${left} left`}
       className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-button border bg-night transition-colors enabled:hover:border-haze disabled:text-miss ${

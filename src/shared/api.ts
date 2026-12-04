@@ -58,6 +58,8 @@ export interface SkyResponse {
    * Optional: absent until the server fills it.
    */
   today?: DayPulse | null;
+  /** Present only on demo posts, in practice mode. Lets the client run the guided Demo Tour. */
+  demo?: { solution: Edge[] };
 }
 
 /** Live numbers of today's sky. */

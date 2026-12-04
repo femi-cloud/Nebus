@@ -6,6 +6,7 @@ import {
   drawSky,
   type FigureGhost,
   type MissFlash,
+  type TourMarks,
   type PendingSegment,
   type SkyScene,
 } from '../lib/drawSky';
@@ -20,6 +21,8 @@ interface SkyCanvasProps {
   hints: readonly HintReveal[];
   finaleAt: number | null;
   ghost: FigureGhost | null;
+  /** Demo Tour rings and gesture, null outside the tour. */
+  tour?: TourMarks | null;
   reducedMotion: boolean;
   interactive: boolean;
   onTouch: () => void;
@@ -51,6 +54,7 @@ export function SkyCanvas(props: SkyCanvasProps) {
       hints: props.hints,
       finaleAt: props.finaleAt,
       ghost: props.ghost,
+      tour: props.tour ?? null,
       reducedMotion: props.reducedMotion,
     };
   });
@@ -99,6 +103,7 @@ export function SkyCanvas(props: SkyCanvasProps) {
   return (
     <div
       ref={containerRef}
+      data-tour="sky"
       className="relative h-full w-full touch-none select-none"
       role="application"
       aria-label="Night sky. Drag from one star to another to trace a line of the figure."

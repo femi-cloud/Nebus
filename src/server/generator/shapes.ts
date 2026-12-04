@@ -26,6 +26,8 @@ export type ShapeObserve = {
   bestMonth: number;
   latitudes: readonly [number, number];
   pointer: string;
+  /** Declination of the figure's center, in degrees. */
+  dec: number;
 };
 
 const toObserve = (
@@ -41,6 +43,7 @@ const toObserve = (
     bestMonth: o.bestMonth,
     latitudes: [south, north],
     pointer: o.pointer,
+    dec: o.dec,
   };
 };
 

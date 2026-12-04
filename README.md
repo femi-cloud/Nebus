@@ -30,9 +30,9 @@ Built with Devvit Web for Reddit's Game of the Day hackathon.
   - How many misses the others needed.
   - Your streak.
   - A teaser of tomorrow's sky (figure size and difficulty, never the shape).
-- **From the puzzle to the real sky.** After the win, each real constellation shows when it is best seen, from which latitudes, and how to find it from a well-known neighbor. A gold badge says when it is in tonight's sky this month.
+- **From the puzzle to the real sky.** After the win, each real constellation shows when it is best seen, from which latitudes, and how to find it from a well-known neighbor. A gold badge marks the constellations that are in season right now, and a **See it tonight** guide tells you which way to face and how many fists above the horizon to look from your latitude. You pick your latitude band yourself; it stays in your browser and is never sent anywhere.
 - **First-visit tutorial.** A three-star practice sky, judged in the browser, playable even when logged out.
-- **15 constellations**, most of them real (Orion, Cassiopeia, Southern Cross, Big Dipper...), each with a short fact revealed on the result screen.
+- **15 figures from the real sky** (Orion, Cassiopeia, Southern Cross, the Big Dipper, the Teapot...), each with a short fact revealed on the result screen.
 - **Four sky levels.** From a gentle sky of 40 stars to a deep sky of 54 stars with partial copies of the figure as decoys.
 - **Accessible.**
   - Touch targets of at least 44 px and contrast of at least 4.5:1.
@@ -70,7 +70,7 @@ Requirements: Node 24 or later, and a Reddit account connected to Reddit Develop
 | `npm run lint`       | Lints the sources                                                             |
 | `npm run deploy`     | Type checks, lints and uploads a new version                                  |
 
-**Testing without Reddit:** run `npx vite` and open `game.html` in a browser. Outside Reddit, the client answers every call with a built-in mock server (`src/client/lib/mock.ts`). The URL flags `?mock=0` and `?mock=1` force one side or the other, and `?mockreset` starts over.
+**Testing without Reddit:** run `npm run build`, serve the `dist/client` folder with any static file server, and open `game.html` (the Devvit Vite plugin does not support `vite` dev or preview). Outside Reddit, the client answers every call with a built-in mock server (`src/client/lib/mock.ts`). URL flags: `?mock=0` or `?mock=1` force one side, `?mockreset` starts over, `?demo=1` opens a demo post with the guided Demo Tour, `?mockseason` puts the constellation in season.
 
 To create a post on the test subreddit, use the subreddit menu entry **Post today's Nebus sky**.
 
@@ -83,7 +83,7 @@ To create a post on the test subreddit, use the subreddit menu entry **Post toda
 
 Constellation lines and star magnitudes come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD-3-Clause).
 
-Observation data (best month at 9 pm, visible latitude band) comes from the Wikipedia article of each IAU constellation ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The finding tips are our own wording.
+Observation data (best month at 9 pm, visible latitude band) comes from the Wikipedia article of each IAU constellation; the declination of each figure's center is computed from the d3-celestial star positions ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The finding tips are our own wording.
 
 Fonts, served locally from `public/fonts` and licensed under the [SIL Open Font License 1.1](https://openfontlicense.org):
 

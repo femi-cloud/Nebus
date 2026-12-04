@@ -285,6 +285,7 @@ for sid, name, const, diff, keep, fact in SELECTION:
     pts = normalize(project([verts[v] for v in alive]))
     new_edges = sorted((min(remap[a], remap[b]), max(remap[a], remap[b])) for a, b in edges)
     stars = [{"x": pts[i][0], "y": pts[i][1], "mag": mags[v], "hip": hips[v]} for i, v in enumerate(alive)]
+    decs = [by_hip[hips[v]]["geometry"]["coordinates"][1] for v in alive]
     min_gap = min(math.dist(pts[a], pts[b]) for a, b in combinations(range(len(pts)), 2))
     assert min_gap >= MIN_GAP, f"{sid}: two stars are too close ({min_gap:.3f})"
     assert MIN_STARS <= len(stars) <= MAX_STARS, f"{sid}: {len(stars)} stars"
@@ -298,7 +299,9 @@ for sid, name, const, diff, keep, fact in SELECTION:
         "id": sid, "name": name, "constellation": const, "source": "real",
         "credit": None, "difficulty": diff, "fact": fact,
         "observe": {"bestMonth": OBSERVE[sid][0], "latitudes": list(OBSERVE[sid][1]),
-                    "pointer": OBSERVE[sid][2]},
+                    "pointer": OBSERVE[sid][2],
+                    # Declination of the figure's center: midpoint of its stars' declinations.
+                    "dec": round((max(decs) + min(decs)) / 2, 1)},
         "stars": stars, "edges": [list(e) for e in new_edges],
     })
     report.append((sid, len(stars), len(new_edges), is_connected(len(stars), new_edges),

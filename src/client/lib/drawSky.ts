@@ -45,6 +45,16 @@ export interface FigureGhost {
   at: number;
 }
 
+/** Demo Tour marks on the sky: pulsing rings, and the gesture to make between two stars. */
+export interface TourMarks {
+  stars: readonly StarId[];
+  /** Draw a faint flowing gold dash from the first star to the second. */
+  gesture: Edge | null;
+}
+
+const TOUR_RING_PX = 28;
+const TOUR_PULSE_MS = 1200;
+
 export interface SkyScene {
   stars: readonly Star[];
   foundEdges: readonly Edge[];
@@ -54,6 +64,7 @@ export interface SkyScene {
   /** performance.now() when the finale started, null otherwise. */
   finaleAt: number | null;
   ghost: FigureGhost | null;
+  tour: TourMarks | null;
   reducedMotion: boolean;
 }
 
@@ -286,6 +297,37 @@ export function drawSky(
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
   });
+
+  // Demo Tour: gesture hint, then rings around the target stars (fixed size in CSS px).
+  if (scene.tour) {
+    const phase = reducedMotion
+      ? 0.5
+      : (Math.sin((now / TOUR_PULSE_MS) * Math.PI * 2) + 1) / 2;
+    const g = scene.tour.gesture;
+    const ga = g ? pos(g[0]) : null;
+    const gb = g ? pos(g[1]) : null;
+    if (ga && gb) {
+      ctx.save();
+      ctx.strokeStyle = withAlpha(COLORS.gold, 0.35);
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 7]);
+      // The dashes flow from the first star to the second, showing the drag.
+      ctx.lineDashOffset = reducedMotion ? 0 : -((now / 30) % 11);
+      line(ctx, ga, gb);
+      ctx.restore();
+    }
+    for (const id of scene.tour.stars) {
+      const p = pos(id);
+      if (!p) continue;
+      ctx.save();
+      ctx.strokeStyle = withAlpha(COLORS.gold, 0.55 + 0.45 * phase);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, TOUR_RING_PX - 2 + 4 * phase, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   // Rings: drag start, tap selection, hint level 2.
   const ring = (id: StarId, color: string, radius: number) => {

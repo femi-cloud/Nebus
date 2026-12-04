@@ -234,13 +234,25 @@ export function useSky() {
         return;
       }
 
+      // Demo post reloaded after the win: back to the result, where the tour goes on.
+      if (res.demo && res.practiceRun?.status === 'won') {
+        applyRun(res.practiceRun);
+        seqRef.current = res.practiceRun.lastSeq;
+        await openResult('practice');
+        return;
+      }
+
       const saved = m === 'ranked' ? res.rankedRun : res.practiceRun;
       const resumable = saved && saved.status === 'playing' ? saved : null;
       applyRun(resumable);
       seqRef.current = resumable?.lastSeq ?? 0;
-      // First visit: short tutorial sky before the real one.
+      // First visit: short tutorial sky before the real one. Never on a demo post: the
+      // Demo Tour does that job.
       const firstVisit =
-        !resumable && !res.user?.seenTutorial && !hasSeenTutorialLocally();
+        !res.demo &&
+        !resumable &&
+        !res.user?.seenTutorial &&
+        !hasSeenTutorialLocally();
       setPhase(firstVisit ? 'tutorial' : 'play');
     },
     [applyRun, clearQueue, openResult, setPlayMode]
@@ -545,6 +557,11 @@ export function useSky() {
 
   const share = useCallback(
     async (event?: Event) => {
+      // Demo post: never post anything.
+      if (dataRef.current?.demo) {
+        flashNotice('Demo: not posted');
+        return;
+      }
       if (!(await consentToActAsUser(event))) {
         flashNotice('Allow Nebus to comment for you, then share again.');
         return;
@@ -647,7 +664,10 @@ export function useSky() {
     stuck,
     joinBlocked,
     veiled,
+    /** Solution of a demo post (Demo Tour), null everywhere else. */
+    demo: data?.demo ?? null,
     showTutorial:
+      !data?.demo &&
       phase === 'play' &&
       !tutorialDone &&
       !user?.seenTutorial &&
