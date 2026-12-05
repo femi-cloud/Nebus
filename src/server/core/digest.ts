@@ -23,7 +23,10 @@ export type PostDigest = (
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
-/** Pure: the digest line. No shape name (yesterday stays playable in practice). */
+/**
+ * Pure: the digest line. No shape name (yesterday stays playable in practice).
+ * "0% without a miss" reads as a reproach: that part is left out at 0.
+ */
 export const digestText = (
   number: number,
   players: number,
@@ -31,7 +34,8 @@ export const digestText = (
   noMissPct: number
 ): string =>
   `Yesterday on Nebus #${number}: ${plural(players, 'stargazer', 'stargazers')} ` +
-  `· median ${formatDuration(medianMs)} · ${noMissPct}% without a miss`;
+  `· median ${formatDuration(medianMs)}` +
+  (noMissPct > 0 ? ` · ${noMissPct}% without a miss` : '');
 
 export type DigestOutcome = 'posted' | 'already' | 'nobody' | 'busy';
 

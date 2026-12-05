@@ -45,6 +45,8 @@ export const KEYS = {
   user: (userId: string) => `user:${userId}`,
   /** Sorted set: ranked finishers of a day, member userId, score compositeScore. */
   stats: (date: string) => `stats:${date}`,
+  /** Hash: ranked runs of a day, userId -> 'started' or misses before the first valid segment. */
+  diag: (date: string) => `diag:${date}`,
 };
 
 /**

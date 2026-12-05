@@ -181,9 +181,22 @@ api.post('/share', async (c) => {
   const { postId } = context;
   if (!postId) return apiError('NO_SKY_FOR_POST', 'postId is missing');
 
-  const outcome = await shareResult(redis, player, async (text) =>
-    reddit.submitComment({ id: postId, text, runAs: 'USER' })
-  );
+  const username = context.username ?? (await reddit.getCurrentUsername());
+  const outcome = await shareResult(redis, player, username, async (text) => {
+    const comment = await reddit.submitComment({
+      id: postId,
+      text,
+      runAs: 'USER',
+    });
+    return {
+      id: comment.id,
+      authorName: comment.authorName,
+      // comment.edit always runs as the app: it can only sign the app's own comment.
+      edit: async (signed) => {
+        await comment.edit({ text: signed });
+      },
+    };
+  });
   if (!outcome.ok) return apiError(outcome.error, outcome.message);
   return c.json<ShareResponse>(outcome.value);
 });

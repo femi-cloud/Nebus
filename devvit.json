@@ -39,6 +39,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/create-demo-post"
+      },
+      {
+        "label": "Nebus difficulty report",
+        "description": "Misses before the first valid segment on ranked runs, today and the last 7 days",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/difficulty-report"
       }
     ]
   },

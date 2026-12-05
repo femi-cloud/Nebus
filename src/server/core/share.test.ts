@@ -106,10 +106,19 @@ void test('share: won ranked only, once, REDDIT_ERROR can be retried', async () 
   const texts: string[] = [];
   const post: PostComment = async (text) => {
     texts.push(text);
-    return { id: `t1_${texts.length}` };
+    return {
+      id: `t1_${texts.length}`,
+      authorName: 'alice',
+      edit: async () => {
+        throw new Error('the player wrote it: never edited');
+      },
+    };
   };
   const ranked = player('ranked');
-  assert.equal(errorOf(await shareResult(store, ranked, post)), 'NOT_FINISHED');
+  assert.equal(
+    errorOf(await shareResult(store, ranked, 'alice', post)),
+    'NOT_FINISHED'
+  );
   await startRun(store, ranked, true, T0);
   const last = await playAll(store, ranked, 1, T0 + 1000);
   assert.ok(last?.ok);
@@ -118,13 +127,13 @@ void test('share: won ranked only, once, REDDIT_ERROR can be retried', async () 
     throw new Error('rate limited');
   };
   assert.equal(
-    errorOf(await shareResult(store, ranked, broken)),
+    errorOf(await shareResult(store, ranked, 'alice', broken)),
     'REDDIT_ERROR'
   );
 
   const [first, second] = await Promise.all([
-    shareResult(store, ranked, post),
-    shareResult(store, ranked, post),
+    shareResult(store, ranked, 'alice', post),
+    shareResult(store, ranked, 'alice', post),
   ]);
   assert.deepEqual(
     [first, second].map((o) => (o.ok ? o.value.commentId : o.error)).sort(),
@@ -142,9 +151,59 @@ void test('share: won ranked only, once, REDDIT_ERROR can be retried', async () 
   assert.equal(result.ok && result.value.shared, true);
   // A practice request shares the ranked run, never a practice run.
   assert.equal(
-    errorOf(await shareResult(store, player('practice'), post)),
+    errorOf(await shareResult(store, player('practice'), 'alice', post)),
     'ALREADY_SHARED'
   );
+});
+
+void test('share: an app-authored comment gets the player name, a failed edit still succeeds', async () => {
+  const sign = async (
+    authorName: string,
+    username: string | undefined,
+    failEdit: boolean
+  ) => {
+    const { store, player } = await setup();
+    const ranked = player('ranked');
+    await startRun(store, ranked, true, T0);
+    await playAll(store, ranked, 1, T0 + 1000);
+    const edits: string[] = [];
+    let posted = '';
+    const outcome = await shareResult(store, ranked, username, async (text) => {
+      posted = text;
+      return {
+        id: 't1_x',
+        authorName,
+        edit: async (signed) => {
+          if (failEdit) throw new Error('edit refused');
+          edits.push(signed);
+        },
+      };
+    });
+    const stored = await store.hGet(KEYS.ranked(DAY, USER), 'sharedCommentId');
+    return { outcome, edits, posted, stored };
+  };
+
+  // Posted as the player (case aside): untouched.
+  const own = await sign('Alice', 'alice', false);
+  assert.deepEqual(own.outcome, { ok: true, value: { commentId: 't1_x' } });
+  assert.deepEqual(own.edits, []);
+
+  // Posted as the app: the name goes in front, without "u/".
+  const app = await sign('nebus-sky', 'alice', false);
+  assert.deepEqual(app.outcome, { ok: true, value: { commentId: 't1_x' } });
+  assert.deepEqual(app.edits, [`alice · ${app.posted}`]);
+  assert.ok(!app.edits.join().includes('u/'));
+  assert.equal(app.stored, 't1_x');
+
+  // The edit fails: the comment stays, the share still succeeds and is stored.
+  const broken = await sign('nebus-sky', 'alice', true);
+  assert.deepEqual(broken.outcome, { ok: true, value: { commentId: 't1_x' } });
+  assert.equal(broken.stored, 't1_x');
+
+  // Player name unknown: no edit.
+  const unknown = await sign('nebus-sky', undefined, false);
+  assert.equal(unknown.outcome.ok, true);
+  assert.deepEqual(unknown.edits, []);
 });
 
 void test('join: stores joined, REDDIT_ERROR leaves it unset', async () => {

@@ -14,8 +14,15 @@ import {
 } from './run.ts';
 import { KEYS, type Store } from './store.ts';
 
+/** The posted comment: its id, its author, and comment.edit (always as the app). */
+export type SharedComment = {
+  id: string;
+  authorName: string;
+  edit: (text: string) => Promise<void>;
+};
+
 /** reddit.submitComment under the current post, as the player. */
-export type PostComment = (text: string) => Promise<{ id: string }>;
+export type PostComment = (text: string) => Promise<SharedComment>;
 
 /** reddit.subscribeToCurrentSubreddit, as the player. */
 export type Subscribe = () => Promise<void>;
@@ -23,10 +30,14 @@ export type Subscribe = () => Promise<void>;
 /**
  * Posts the spoiler-free share line (invariant 7) once per day, for the won ranked run.
  * Under the run lock, so a double tap never posts two comments.
+ * Until the app is approved for runAs: 'USER', Reddit posts the comment as the app:
+ * then the player's name is put in front (no "u/", so no mention is sent). A failed
+ * edit keeps the comment as posted and is only logged: the share still succeeded.
  */
 export const shareResult = async (
   store: Store,
   player: Player,
+  username: string | undefined,
   postComment: PostComment
 ): Promise<Outcome<ShareResponse>> => {
   const ranked: Player = { ...player, mode: 'ranked' };
@@ -49,17 +60,37 @@ export const shareResult = async (
         sky.difficulty,
         runStats(run)
       );
-      let commentId: string;
+      let comment: SharedComment;
       try {
-        commentId = (await postComment(text)).id;
+        comment = await postComment(text);
       } catch (error) {
         console.error('share: submitComment failed:', error);
         return fail('REDDIT_ERROR', 'Reddit refused the comment');
       }
-      await store.hSet(key, { [SHARED_FIELD]: commentId });
-      return { ok: true, value: { commentId } };
+      // Stored first: from here on the share is done, whatever the edit does.
+      await store.hSet(key, { [SHARED_FIELD]: comment.id });
+      await signComment(comment, username, text);
+      return { ok: true, value: { commentId: comment.id } };
     }
   );
+};
+
+/** Puts the player's name in front of a comment Reddit posted as the app. */
+const signComment = async (
+  comment: SharedComment,
+  username: string | undefined,
+  text: string
+): Promise<void> => {
+  if (!username) {
+    console.error(`share ${comment.id}: player name unknown, comment unsigned`);
+    return;
+  }
+  if (comment.authorName.toLowerCase() === username.toLowerCase()) return;
+  try {
+    await comment.edit(`${username} · ${text}`);
+  } catch (error) {
+    console.error(`share ${comment.id}: edit failed, comment unsigned:`, error);
+  }
 };
 
 /** Subscribes the player to the subreddit and remembers it (hides Join for good). */

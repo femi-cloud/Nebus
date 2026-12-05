@@ -1,7 +1,13 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context, redis } from '@devvit/web/server';
-import { createDemoPost, nextDay, publishDaily } from '../core/post';
+import { dayDifficulty, difficultyLine } from '../core/diag';
+import {
+  createDemoPost,
+  nextDay,
+  previousDay,
+  publishDaily,
+} from '../core/post';
 import { regenerateSky } from '../core/sky';
 import { utcDay } from '../core/time';
 import { postDigest, submitPost } from './reddit';
@@ -65,6 +71,41 @@ menu.post('/create-demo-post', async (c) => {
     console.error('create-demo-post menu failed:', error);
     return c.json<UiResponse>(
       { showToast: 'Could not post the demo sky' },
+      400
+    );
+  }
+});
+
+// Difficulty report: misses before the first valid segment on ranked runs, today and
+// the 7 days before. Today in the toast, every day in the logs (devvit logs).
+// Numbers only: the toast never names the shape (moderators play too).
+const REPORT_DAYS = 8;
+
+menu.post('/difficulty-report', async (c) => {
+  try {
+    const dates: string[] = [];
+    let date = utcDay(Date.now());
+    while (dates.length < REPORT_DAYS) {
+      dates.push(date);
+      date = previousDay(date);
+    }
+    const days = await Promise.all(
+      dates.map((date) => dayDifficulty(redis, date))
+    );
+    for (const day of days) console.log(`difficulty ${difficultyLine(day)}`);
+    const [today] = days;
+    return c.json<UiResponse>(
+      {
+        showToast: today
+          ? `${difficultyLine(today)} (7 more days in the logs)`
+          : 'No data',
+      },
+      200
+    );
+  } catch (error) {
+    console.error('difficulty-report menu failed:', error);
+    return c.json<UiResponse>(
+      { showToast: 'Could not build the difficulty report' },
       400
     );
   }

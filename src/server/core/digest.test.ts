@@ -41,7 +41,7 @@ const finishers = async (store: Store, misses: number[]) => {
   );
 };
 
-void test('digestText: numbers only, no shape, singular forms', () => {
+void test('digestText: numbers only, no shape, singular forms, no 0%', () => {
   assert.equal(previousDay(DAY), YESTERDAY);
   assert.equal(previousDay('2027-01-01'), '2026-12-31');
   assert.equal(
@@ -51,6 +51,11 @@ void test('digestText: numbers only, no shape, singular forms', () => {
   assert.equal(
     digestText(2, 1, 5_000, 100),
     'Yesterday on Nebus #2: 1 stargazer · median 0:05 · 100% without a miss'
+  );
+  // Nobody without a miss: that part is left out, never "0%".
+  assert.equal(
+    digestText(3, 12, 95_000, 0),
+    'Yesterday on Nebus #3: 12 stargazers · median 1:35'
   );
 });
 
@@ -109,4 +114,9 @@ void test('digest: a failed pin keeps the comment and never posts it twice', asy
   await publishDaily(store, submit, NOW + 3_600_000, post);
   assert.equal(comments.length, 1);
   assert.equal(comments[0]?.pinned, false);
+  // Its only finisher missed once: 0% without a miss, so not shown.
+  assert.equal(
+    comments[0]?.text,
+    `Yesterday on Nebus #${skyNumber(YESTERDAY)}: 1 stargazer · median 1:00`
+  );
 });

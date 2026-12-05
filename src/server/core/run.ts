@@ -1,6 +1,7 @@
 // Runs: run:{date}:{userId} (ranked, one per day) and practice:{date}:{userId}.
 // Each run is a hash: `state` (RunState as JSON) and `seq:{n}` (the stored answer of
-// segment n, invariant 4). Both are written in one HSET. No @devvit import.
+// segment n, invariant 4). Both are written in one HSET, with the difficulty counters
+// of diag.ts. No @devvit import.
 import type {
   ErrorCode,
   HintResponse,
@@ -18,6 +19,7 @@ import type {
   StarId,
 } from '../../shared/types.ts';
 import { SKY_HEIGHT, SKY_WIDTH } from '../../shared/types.ts';
+import { diagStep, markStarted, readDiag, recordFirstValid } from './diag.ts';
 import { isRunState, isSegmentResponse, parseAs } from './guards.ts';
 import type { SkyRecord } from './sky.ts';
 import { KEYS, withLockWait, type Store } from './store.ts';
@@ -124,6 +126,9 @@ export const startRun = async (
       await store.del(key);
     }
     const run = freshRun(player.mode, player.record.solution.length, now);
+    if (player.mode === 'ranked') {
+      await markStarted(store, player.record.date, player.userId);
+    }
     await store.hSet(key, { state: JSON.stringify(run) });
     return { ok: true, value: run };
   });
@@ -218,6 +223,23 @@ export const playSegment = async (
       const step = nextSegment(run, player.record, seq, a, b, now);
       if (!step.ok) return step;
       const next = step.value.run;
+      const counters = await readDiag(store, key);
+      const diag = diagStep(
+        run,
+        step.value,
+        counters.frozen,
+        counters.nearSoFar,
+        now
+      );
+      if (diag.first && player.mode === 'ranked' && !player.record.demo) {
+        // Before saving the run, like stats: a retry writes the same value.
+        await recordFirstValid(
+          store,
+          player.record.date,
+          player.userId,
+          diag.first
+        );
+      }
       if (next.status === 'won' && player.mode === 'ranked') {
         // Before saving the run: zAdd is idempotent, so a crash here is safe to retry.
         await store.zAdd(KEYS.stats(player.record.date), {
@@ -228,6 +250,7 @@ export const playSegment = async (
         await recordWin(store, player.userId, player.record.date);
       }
       await store.hSet(key, {
+        ...diag.fields,
         state: JSON.stringify(next),
         [`seq:${seq}`]: JSON.stringify(step.value),
       });
