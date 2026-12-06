@@ -181,7 +181,13 @@ api.post('/share', async (c) => {
   const { postId } = context;
   if (!postId) return apiError('NO_SKY_FOR_POST', 'postId is missing');
 
-  const username = context.username ?? (await reddit.getCurrentUsername());
+  // The name only signs the comment: if it cannot be read, the share goes out unsigned.
+  const username =
+    context.username ??
+    (await reddit.getCurrentUsername().catch((error: unknown) => {
+      console.error('share: getCurrentUsername failed:', error);
+      return undefined;
+    }));
   const outcome = await shareResult(redis, player, username, async (text) => {
     const comment = await reddit.submitComment({
       id: postId,
