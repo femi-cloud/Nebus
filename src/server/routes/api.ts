@@ -157,20 +157,38 @@ api.get('/result', async (c) => {
   return c.json<ResultResponse>(outcome.value);
 });
 
-// POST /api/hint { mode, level }: level 2 needs level 1; a taken level costs nothing.
+// POST /api/hint { mode, level, index? }: level 2 needs level 1, level 3 (reveal a line,
+// repeatable) needs level 2 and an index; a taken hint costs nothing.
 api.post('/hint', async (c) => {
   const body = await readBody(c);
   if (!context.userId) return apiError('NOT_LOGGED_IN', 'Log in to play');
   if (!isPlayMode(body.mode)) return badMode();
   const level = body.level;
-  if (level !== 1 && level !== 2) {
-    return apiError('INVALID_STARS', 'level must be 1 or 2');
+  if (level !== 1 && level !== 2 && level !== 3) {
+    return apiError('INVALID_STARS', 'level must be 1, 2 or 3');
+  }
+  const index: unknown = body.index;
+  if (
+    level === 3 &&
+    !(typeof index === 'number' && Number.isInteger(index) && index >= 0)
+  ) {
+    return apiError('HINT_ORDER', 'level 3 needs an integer index >= 0');
   }
   const player = await currentPlayer(body.mode);
   if (player instanceof Response) return player;
 
-  const outcome = await takeHint(redis, player, level);
+  const outcome = await takeHint(
+    redis,
+    player,
+    level,
+    typeof index === 'number' ? index : undefined,
+    Date.now()
+  );
   if (!outcome.ok) return apiError(outcome.error, outcome.message);
+  // A reveal can complete the figure: same streak flair as a winning segment.
+  if (player.mode === 'ranked' && outcome.value.run.status === 'won') {
+    await giveStreakFlair(player);
+  }
   return c.json<HintResponse>(outcome.value);
 });
 

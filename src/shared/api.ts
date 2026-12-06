@@ -124,12 +124,17 @@ export interface SegmentResponse {
 // POST /api/hint
 // level 1: quadrant holding the figure centroid. level 2: one figure star not yet linked.
 // Level 2 requires level 1. Asking again for a level already used returns it without cost.
+// level 3: reveals one more line of the figure (added to run.foundEdges, may win the
+// run). Needs levels 1 and 2, repeatable, each reveal is a new hint. `index` makes it
+// idempotent like `seq`: a reveal already given at that index is returned again.
 // Errors: NOT_LOGGED_IN, RUN_NOT_STARTED, RUN_FINISHED, HINT_ORDER.
 // ---------------------------------------------------------------------------
 
 export interface HintRequest {
   mode: PlayMode;
-  level: 1 | 2;
+  level: 1 | 2 | 3;
+  /** Level 3 only (required): run.hints.length as the client knows it. */
+  index?: number;
 }
 
 export interface HintResponse {
@@ -263,10 +268,18 @@ export function toEdge(a: StarId, b: StarId): Edge {
   return a < b ? [a, b] : [b, a];
 }
 
-/** Ranking score, lower is better: misses, then hints, then time (tenths of a second, capped). */
+/**
+ * Ranking score, lower is better: misses, then hints, then time (tenths of a second, capped).
+ * A revealed line (level 3 hint) weighs like a miss: revealing the figure never beats finding it.
+ */
 export function compositeScore(stats: ResultStats): number {
   const tenths = Math.min(Math.round(stats.timeMs / 100), 99_999);
-  return stats.misses * 1_000_000 + stats.hints * 100_000 + tenths;
+  const reveals = stats.reveals ?? 0;
+  return (
+    (stats.misses + reveals) * 1_000_000 +
+    (stats.hints - reveals) * 100_000 +
+    tenths
+  );
 }
 
 /** "1:42" style duration. */

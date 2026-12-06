@@ -18,7 +18,7 @@ Built with Devvit Web for Reddit's Game of the Day hackathon.
    - A right line turns gold and plays a note.
    - A wrong line fades out as a dotted line and counts as a miss.
    - A near miss (one of the two stars belongs to the figure) fades out in pale gold: you are getting warmer.
-4. Stuck? Two hints are available. The first lights up the quarter of the sky that holds the figure, the second makes one of its stars pulse. Tapping the figure thumbnail shows it at its real size on the sky.
+4. Stuck? The first hint lights up the quarter of the sky that holds the figure, the second makes one of its stars pulse. After that, each tap on the hint button reveals one line of the figure, so nobody stays stuck; a revealed line weighs like a miss in the ranking. Tapping the figure thumbnail shows it at its real size on the sky.
 5. Trace every line to complete the constellation. Your time runs from your first touch on the sky to the last line, measured by the server.
 
 ## Features

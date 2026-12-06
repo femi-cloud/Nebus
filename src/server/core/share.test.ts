@@ -101,6 +101,82 @@ void test('hints count in the score and stop at the win', async () => {
   assert.equal(errorOf(await takeHint(store, ranked, 2)), 'RUN_FINISHED');
 });
 
+void test('hint level 3: order, index, one line at a time, never twice', async () => {
+  const { store, record, player } = await setup();
+  const ranked = player('ranked');
+  await startRun(store, ranked, true, T0);
+  assert.equal(errorOf(await takeHint(store, ranked, 3, 0)), 'HINT_ORDER');
+  await takeHint(store, ranked, 1);
+  assert.equal(errorOf(await takeHint(store, ranked, 3, 1)), 'HINT_ORDER');
+  const two = await takeHint(store, ranked, 2);
+  assert.ok(two.ok);
+  // Wrong index: neither a past one nor a future one.
+  assert.equal(errorOf(await takeHint(store, ranked, 3, 1)), 'HINT_ORDER');
+  assert.equal(errorOf(await takeHint(store, ranked, 3, 3)), 'HINT_ORDER');
+
+  const first = await takeHint(store, ranked, 3, 2, T0 + 1000);
+  assert.ok(first.ok);
+  const hint = first.value.hint;
+  assert.equal(hint.level, 3);
+  const edge = hint.level === 3 ? hint.edge : null;
+  assert.ok(edge);
+  const key = (e: readonly number[]) => `${e[0]}-${e[1]}`;
+  assert.ok(record.solution.some((e) => key(e) === key(edge)));
+  // With nothing found yet, the first line starts from the pulsing star.
+  const pulsing = two.value.hint.level === 2 ? two.value.hint.starId : -1;
+  assert.ok(edge.includes(pulsing));
+  assert.deepEqual(first.value.run.foundEdges, [edge]);
+
+  // A retry of the same index returns the same line at no cost.
+  assert.deepEqual(await takeHint(store, ranked, 3, 2, T0 + 2000), first);
+  assert.equal((await readRun(store, ranked))?.hints.length, 3);
+
+  // The next line grows the figure from what is already linked.
+  const second = await takeHint(store, ranked, 3, 3, T0 + 3000);
+  assert.ok(second.ok);
+  const next = second.value.hint.level === 3 ? second.value.hint.edge : null;
+  assert.ok(next);
+  assert.notEqual(key(next), key(edge));
+  const linked = new Set(edge);
+  assert.ok(next.some((id) => linked.has(id)));
+
+  // A revealed line traced by hand is a duplicate, never a miss.
+  const dup = await playSegment(store, ranked, 1, edge[1], edge[0], T0 + 4000);
+  assert.ok(dup.ok);
+  assert.equal(dup.value.result, 'duplicate');
+});
+
+void test('hint level 3 can win the run, and weighs like a miss in the score', async () => {
+  const { store, record, player } = await setup();
+  const ranked = player('ranked');
+  await startRun(store, ranked, true, T0);
+  await takeHint(store, ranked, 1);
+  await takeHint(store, ranked, 2);
+  let last = null;
+  for (let i = 0; i < record.solution.length; i++) {
+    last = await takeHint(store, ranked, 3, 2 + i, T0 + 1000 * (i + 1));
+    assert.ok(last.ok);
+  }
+  assert.ok(last?.ok);
+  const run = last.value.run;
+  assert.equal(run.status, 'won');
+  assert.equal(run.finishedAt, T0 + 1000 * record.solution.length);
+  const stats = runStats(run);
+  assert.equal(stats.reveals, record.solution.length);
+  assert.equal(stats.hints, record.solution.length + 2);
+  // In the day's stats: one revealed line ranks below one miss and no hint.
+  const members = await store.zRange(KEYS.stats(DAY), 0, -1);
+  const score = members.find((m) => m.member === USER)?.score;
+  assert.ok(score !== undefined);
+  assert.ok(score >= record.solution.length * 1_000_000);
+  assert.equal(
+    errorOf(await takeHint(store, ranked, 3, 2 + record.solution.length)),
+    'RUN_FINISHED'
+  );
+  const result = await getResult(store, ranked, T0 + 60_000);
+  assert.ok(result.ok);
+});
+
 void test('share: won ranked only, once, REDDIT_ERROR can be retried', async () => {
   const { store, record, player } = await setup();
   const texts: string[] = [];

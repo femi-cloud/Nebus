@@ -69,6 +69,7 @@ export const runStats = (run: RunState): ResultStats => ({
       : 0,
   misses: run.misses,
   hints: run.hints.length,
+  reveals: run.hints.filter((hint) => hint.level === 3).length,
 });
 
 const freshRun = (
@@ -192,6 +193,24 @@ export const nextSegment = (
 };
 
 /**
+ * A ranked run just won: enters stats:{date} with its composite score and updates the
+ * streak. Called before saving the run: both writes are idempotent, so a crash between
+ * them and the save is safe to retry. No-op for other runs.
+ */
+const recordRankedWin = async (
+  store: Store,
+  player: Player,
+  next: RunState
+): Promise<void> => {
+  if (next.status !== 'won' || player.mode !== 'ranked') return;
+  await store.zAdd(KEYS.stats(player.record.date), {
+    member: player.userId,
+    score: compositeScore(runStats(next)),
+  });
+  await recordWin(store, player.userId, player.record.date);
+};
+
+/**
  * POST /api/segment. A seq already processed returns its stored answer and counts
  * nothing (invariant 4). A ranked win enters stats:{date} with its composite score
  * and updates the streak.
@@ -240,15 +259,7 @@ export const playSegment = async (
           diag.first
         );
       }
-      if (next.status === 'won' && player.mode === 'ranked') {
-        // Before saving the run: zAdd is idempotent, so a crash here is safe to retry.
-        await store.zAdd(KEYS.stats(player.record.date), {
-          member: player.userId,
-          score: compositeScore(runStats(next)),
-        });
-        // Idempotent per date too, so it also stays before saving the run.
-        await recordWin(store, player.userId, player.record.date);
-      }
+      await recordRankedWin(store, player, next);
       await store.hSet(key, {
         ...diag.fields,
         state: JSON.stringify(next),
@@ -300,27 +311,85 @@ export const hintFor = (
 };
 
 /**
+ * Pure. Level 3: the next line to reveal, never one already found. Prefers a line that
+ * grows what the player already has, then one from the pulsing level 2 star, so the
+ * figure appears piece by piece. Null when every line is found.
+ */
+export const revealFor = (run: RunState, record: SkyRecord): Edge | null => {
+  const found = new Set(run.foundEdges.map(edgeKey));
+  const missing = record.solution.filter((edge) => !found.has(edgeKey(edge)));
+  const linked = new Set(run.foundEdges.flat());
+  const pulsing = run.hints.find((hint) => hint.level === 2);
+  const touches = (edge: Edge, id: StarId) => edge[0] === id || edge[1] === id;
+  return (
+    missing.find((edge) => linked.has(edge[0]) || linked.has(edge[1])) ??
+    (pulsing?.level === 2
+      ? missing.find((edge) => touches(edge, pulsing.starId))
+      : undefined) ??
+    missing[0] ??
+    null
+  );
+};
+
+/**
  * POST /api/hint. A level already taken is returned again at no cost; level 2 needs
- * level 1 (HINT_ORDER). Each new hint counts in the score.
+ * level 1, level 3 needs level 2 (HINT_ORDER). Level 3 is repeatable: `index` is the
+ * position of the requested reveal in run.hints, so a retry never reveals twice. Each
+ * new hint counts in the score; a reveal that completes the figure wins the run.
  */
 export const takeHint = async (
   store: Store,
   player: Player,
-  level: 1 | 2
+  level: 1 | 2 | 3,
+  index?: number,
+  now = Date.now()
 ): Promise<Outcome<HintResponse>> =>
   withRunLock(store, player, async (): Promise<Outcome<HintResponse>> => {
     const run = await readRun(store, player);
     if (!run) return fail('RUN_NOT_STARTED', 'Call /api/start first');
-    const taken = run.hints[level - 1];
-    if (taken) return { ok: true, value: { hint: taken, run } };
+    const at = level === 3 ? (index ?? -1) : level - 1;
+    const taken = run.hints[at];
+    if (taken) {
+      return taken.level === level
+        ? { ok: true, value: { hint: taken, run } }
+        : fail('HINT_ORDER', `Hint ${at} is not a level ${level} hint`);
+    }
     if (run.status !== 'playing') {
       return fail('RUN_FINISHED', 'This run is already won');
     }
     if (level === 2 && run.hints.length === 0) {
       return fail('HINT_ORDER', 'Take the level 1 hint first');
     }
-    const hint = hintFor(level, run, player.record);
-    const next: RunState = { ...run, hints: [...run.hints, hint] };
+    if (level === 3 && run.hints.length < 2) {
+      return fail('HINT_ORDER', 'Take the level 1 and 2 hints first');
+    }
+    if (level === 3 && at !== run.hints.length) {
+      return fail(
+        'HINT_ORDER',
+        `Expected index ${run.hints.length}, got ${index ?? 'none'}`
+      );
+    }
+
+    if (level !== 3) {
+      const hint = hintFor(level, run, player.record);
+      const next: RunState = { ...run, hints: [...run.hints, hint] };
+      await store.hSet(runKey(player), { state: JSON.stringify(next) });
+      return { ok: true, value: { hint, run: next } };
+    }
+
+    const edge = revealFor(run, player.record);
+    if (!edge) return fail('RUN_FINISHED', 'Every line is already found');
+    const hint: HintReveal = { level: 3, edge };
+    const foundEdges = [...run.foundEdges, edge];
+    const won = foundEdges.length >= run.totalEdges;
+    const next: RunState = {
+      ...run,
+      foundEdges,
+      hints: [...run.hints, hint],
+      status: won ? 'won' : 'playing',
+      finishedAt: won ? now : null,
+    };
+    await recordRankedWin(store, player, next);
     await store.hSet(runKey(player), { state: JSON.stringify(next) });
     return { ok: true, value: { hint, run: next } };
   });

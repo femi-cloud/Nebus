@@ -90,7 +90,8 @@ const isQuadrant = (v: unknown): boolean =>
 const isHintReveal = (v: unknown): v is HintReveal =>
   isRecord(v) &&
   ((v.level === 1 && isQuadrant(v.quadrant)) ||
-    (v.level === 2 && isStarId(v.starId)));
+    (v.level === 2 && isStarId(v.starId)) ||
+    (v.level === 3 && isEdge(v.edge)));
 
 const isTimestamp = (v: unknown): v is number | null =>
   v === null || isNumber(v);

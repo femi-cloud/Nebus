@@ -28,6 +28,7 @@ import {
   NEAR_MISS_FADE_MS,
   SPAM_MISSES,
   SPAM_WINDOW_MS,
+  STUCK_AFTER_MISSES,
   STUCK_AFTER_MS,
   VEIL_MS,
 } from '../lib/theme';
@@ -150,6 +151,8 @@ export function useSky() {
   const reducedRef = useRef(reducedMotion);
   const soundRef = useRef(soundOn);
   const noticeTimer = useRef<number | null>(null);
+  /** A hint request is in flight: a double tap must not ask for two reveals. */
+  const busyHintRef = useRef(false);
 
   useEffect(() => {
     reducedRef.current = reducedMotion;
@@ -168,12 +171,31 @@ export function useSky() {
   const applyRun = useCallback((next: RunState | null) => {
     const cur = runRef.current;
     let value = next;
-    // A late response (e.g. a hint answered after a segment) must not roll back found edges.
-    if (next && cur && next.mode === cur.mode && next.lastSeq < cur.lastSeq) {
-      value =
-        next.hints.length > cur.hints.length
-          ? { ...cur, hints: next.hints }
-          : cur;
+    // Hints and segments answer in any order: a late response of the same run must not
+    // roll back found edges (a revealed line is one too), hints, misses or the win.
+    if (
+      next &&
+      cur &&
+      next.mode === cur.mode &&
+      next.startedAt === cur.startedAt
+    ) {
+      const base = next.lastSeq >= cur.lastSeq ? next : cur;
+      const other = base === next ? cur : next;
+      const keys = new Set(base.foundEdges.map(edgeKey));
+      const foundEdges = [
+        ...base.foundEdges,
+        ...other.foundEdges.filter((e) => !keys.has(edgeKey(e))),
+      ];
+      const won =
+        base.status === 'won' ? base : other.status === 'won' ? other : null;
+      value = {
+        ...base,
+        foundEdges,
+        hints: next.hints.length > cur.hints.length ? next.hints : cur.hints,
+        misses: Math.max(next.misses, cur.misses),
+        status: won ? 'won' : base.status,
+        finishedAt: won ? won.finishedAt : base.finishedAt,
+      };
     }
     runRef.current = value;
     setRun(value);
@@ -295,6 +317,7 @@ export function useSky() {
         case 'RUN_FINISHED':
         case 'RUN_NOT_STARTED':
         case 'BAD_SEQ':
+        case 'HINT_ORDER':
         case 'NOT_FINISHED':
           // Client and server disagree: resync from the server state.
           void load();
@@ -492,20 +515,43 @@ export function useSky() {
     void pump();
   }, [pump, syncPending]);
 
+  /**
+   * Hint 1 lights a quarter, hint 2 makes a figure star pulse, then every further tap
+   * reveals one line of the figure (level 3), so nobody stays stuck. A revealed line
+   * arrives already found, and may complete the figure.
+   */
   const requestHint = useCallback(async () => {
     const r = runRef.current;
-    if (!r || r.status !== 'playing' || r.hints.length >= 2) return;
+    if (!r || r.status !== 'playing' || busyHintRef.current) return;
+    busyHintRef.current = true;
     setBusy('hint');
+    const gen = genRef.current;
     try {
-      const level = r.hints.length === 0 ? 1 : 2;
-      const res = await api.hint({ mode: modeRef.current, level });
+      const count = r.hints.length;
+      const level = count === 0 ? 1 : count === 1 ? 2 : 3;
+      const res = await api.hint(
+        level === 3
+          ? { mode: modeRef.current, level, index: count }
+          : { mode: modeRef.current, level }
+      );
+      if (gen !== genRef.current) return; // the run was reset meanwhile
       applyRun(res.run);
+      if (res.hint.level === 3) {
+        vibrate(12);
+        if (soundRef.current) playLine(res.run.foundEdges.length - 1);
+        flashNotice('One line of the figure, revealed');
+        if (res.run.status === 'won') {
+          clearQueue();
+          finish();
+        }
+      }
     } catch (err) {
       handleApiError(err);
     } finally {
+      busyHintRef.current = false;
       setBusy(null);
     }
-  }, [applyRun, handleApiError]);
+  }, [applyRun, clearQueue, finish, flashNotice, handleApiError]);
 
   const finishTutorial = useCallback(() => {
     markTutorialSeenLocally();
@@ -618,10 +664,12 @@ export function useSky() {
   const foundEdges = run?.foundEdges ?? [];
   const user = data?.user ?? null;
 
-  // Stuck: no new line (nor hint) for STUCK_AFTER_MS while playing. The key changes on
-  // every progress, so a new delay starts and the nudge stops by itself.
+  // Stuck: no new line (nor hint) for STUCK_AFTER_MS, or STUCK_AFTER_MISSES misses
+  // since the last progress, while playing. The key changes on every progress, so a new
+  // count starts and the nudge stops by itself. After hint 2 the nudge points to the
+  // line reveal, so it never runs out.
   const progressKey =
-    phase === 'play' && run?.status === 'playing' && run.hints.length < 2
+    phase === 'play' && run?.status === 'playing'
       ? `${run.startedAt}:${run.foundEdges.length}:${run.hints.length}`
       : null;
   useEffect(() => {
@@ -632,7 +680,19 @@ export function useSky() {
     );
     return () => window.clearTimeout(id);
   }, [progressKey]);
-  const stuck = progressKey !== null && stuckKey === progressKey;
+  // Misses at the last progress (adjusted during render when the key changes).
+  const [missBase, setMissBase] = useState<{
+    key: string | null;
+    misses: number;
+  }>({ key: null, misses: 0 });
+  if (missBase.key !== progressKey) {
+    setMissBase({ key: progressKey, misses: run?.misses ?? 0 });
+  }
+  const missesSinceProgress =
+    missBase.key === progressKey ? (run?.misses ?? 0) - missBase.misses : 0;
+  const stuck =
+    progressKey !== null &&
+    (stuckKey === progressKey || missesSinceProgress >= STUCK_AFTER_MISSES);
 
   return {
     phase,

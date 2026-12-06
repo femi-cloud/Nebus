@@ -124,8 +124,15 @@ export type RunStatus = 'not_started' | 'playing' | 'won';
 export type Quadrant =
   'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
+/**
+ * Level 3 ("Reveal a line", after levels 1 and 2, as many times as needed): one edge of
+ * the figure, already added to run.foundEdges by the server. Revealed one at a time,
+ * on request only, so the client never holds the solution before the win.
+ */
 export type HintReveal =
-  { level: 1; quadrant: Quadrant } | { level: 2; starId: StarId };
+  | { level: 1; quadrant: Quadrant }
+  | { level: 2; starId: StarId }
+  | { level: 3; edge: Edge };
 
 export interface RunState {
   mode: PlayMode;
@@ -133,7 +140,7 @@ export interface RunState {
   foundEdges: Edge[];
   totalEdges: number;
   misses: number;
-  /** Ordered: hints[0] is level 1, hints[1] is level 2. */
+  /** Ordered: hints[0] is level 1, hints[1] is level 2, then one level 3 per revealed line. */
   hints: HintReveal[];
   /** Server epoch ms, set by POST /api/start (first touch on the sky). */
   startedAt: number | null;
@@ -161,6 +168,8 @@ export interface ResultStats {
   timeMs: number;
   misses: number;
   hints: number;
+  /** Lines revealed by level 3 hints, already counted in `hints`. Absent means 0. */
+  reveals?: number;
 }
 
 export interface DayRank {

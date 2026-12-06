@@ -78,7 +78,12 @@ void test('result: NOT_FINISHED, then ranked and practice results', async () => 
   const result = await getResult(store, alice, T0 + 99_000);
   assert.ok(result.ok);
   const r = result.value;
-  const stats = { timeMs: record.solution.length * 1000, misses: 1, hints: 0 };
+  const stats = {
+    timeMs: record.solution.length * 1000,
+    misses: 1,
+    hints: 0,
+    reveals: 0,
+  };
   assert.deepEqual(r.stats, stats);
   assert.equal(r.mode, 'ranked');
   assert.equal(r.number, record.sky.number);

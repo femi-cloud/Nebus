@@ -87,12 +87,14 @@ function StatusLine({ game }: { game: SkyGame }) {
     content = <span className="text-gold">Figure complete</span>;
   } else if (game.blitz && !game.run) {
     content = 'Blitz: 90 seconds. The clock starts on your first touch.';
-  } else if (game.showTutorial) {
+  } else if (game.showTutorial && !game.stuck && game.hints.length === 0) {
     content = 'Drag to the next star of the figure';
   } else if (game.stuck && game.hints.length === 0) {
     content = 'Stuck? A hint lights up a quarter of the sky';
-  } else if (game.stuck) {
+  } else if (game.stuck && game.hints.length === 1) {
     content = 'Still stuck? A second hint makes one figure star pulse';
+  } else if (game.stuck) {
+    content = 'Still stuck? The hint button now reveals a line';
   } else if (level2) {
     content = 'Hint: one star of the figure is pulsing';
   } else if (level1 && level1.level === 1) {

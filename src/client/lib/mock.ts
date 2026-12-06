@@ -381,6 +381,22 @@ function handleStart(sky: MockSky, db: MockDb, body: StartRequest) {
   return { run, serverNow: Date.now() };
 }
 
+/** Every line found: the run is won (and, ranked, the streak moves). */
+function checkWin(sky: MockSky, db: MockDb, run: RunState, mode: PlayMode) {
+  if (run.foundEdges.length < run.totalEdges) return;
+  run.status = 'won';
+  run.finishedAt = Date.now();
+  if (mode !== 'ranked') return;
+  const u = db.user;
+  const today = sky.pub.date;
+  if (u.lastSolvedDate !== today) {
+    u.streak = u.lastSolvedDate === previousDay(today) ? u.streak + 1 : 1;
+    u.bestStreak = Math.max(u.bestStreak, u.streak);
+    u.totalSolved += 1;
+    u.lastSolvedDate = today;
+  }
+}
+
 function handleSegment(
   sky: MockSky,
   db: MockDb,
@@ -412,21 +428,7 @@ function handleSegment(
     run.misses += 1;
   }
   run.lastSeq = body.seq;
-
-  if (run.foundEdges.length === run.totalEdges) {
-    run.status = 'won';
-    run.finishedAt = Date.now();
-    if (body.mode === 'ranked') {
-      const u = db.user;
-      const today = sky.pub.date;
-      if (u.lastSolvedDate !== today) {
-        u.streak = u.lastSolvedDate === previousDay(today) ? u.streak + 1 : 1;
-        u.bestStreak = Math.max(u.bestStreak, u.streak);
-        u.totalSolved += 1;
-        u.lastSolvedDate = today;
-      }
-    }
-  }
+  checkWin(sky, db, run, body.mode);
 
   const response: SegmentResponse = {
     result,
@@ -444,15 +446,38 @@ function handleSegment(
 function handleHint(sky: MockSky, db: MockDb, body: HintRequest) {
   const slotRun = requireRun(db, body.mode);
   const run = slotRun.run;
+  // Same rules as the server: level 3 is repeatable, idempotent on `index`.
+  const at = body.level === 3 ? (body.index ?? -1) : body.level - 1;
+  const existing = run.hints[at];
+  if (existing && existing.level === body.level) return { hint: existing, run };
+  if (existing) fail('HINT_ORDER', `Hint ${at} is another level`);
   if (run.status === 'won') fail('RUN_FINISHED', 'Run already won');
-  const existing = run.hints[body.level - 1];
-  if (existing) return { hint: existing, run };
   if (body.level === 2 && run.hints.length < 1)
     fail('HINT_ORDER', 'Level 1 first');
+  if (body.level === 3 && (run.hints.length < 2 || at !== run.hints.length))
+    fail('HINT_ORDER', `Expected index ${run.hints.length}`);
 
   let hint: HintReveal;
   if (body.level === 1) {
     hint = { level: 1, quadrant: sky.quadrant };
+  } else if (body.level === 3) {
+    const key = (e: Edge) => `${e[0]}-${e[1]}`;
+    const found = new Set(run.foundEdges.map(key));
+    const missing = sky.solution.filter((e) => !found.has(key(e)));
+    const linked = new Set(run.foundEdges.flat());
+    const pulsing = run.hints.find((h) => h.level === 2);
+    const edge =
+      missing.find((e) => linked.has(e[0]) || linked.has(e[1])) ??
+      (pulsing?.level === 2
+        ? missing.find((e) => e.includes(pulsing.starId))
+        : undefined) ??
+      missing[0];
+    if (!edge) fail('RUN_FINISHED', 'Every line is already found');
+    hint = { level: 3, edge };
+    run.foundEdges = [...run.foundEdges, edge];
+    run.hints = [...run.hints, hint];
+    checkWin(sky, db, run, body.mode);
+    return { hint, run };
   } else {
     const linked = new Set(run.foundEdges.flat());
     const starId =
@@ -477,6 +502,7 @@ function handleResult(
     timeMs: (run.finishedAt ?? Date.now()) - (run.startedAt ?? Date.now()),
     misses: run.misses,
     hints: run.hints.length,
+    reveals: run.hints.filter((h) => h.level === 3).length,
   };
   const ranked = mode === 'ranked';
   const players = 37;
